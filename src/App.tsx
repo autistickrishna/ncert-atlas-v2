@@ -7,8 +7,9 @@ import { LibraryView } from './features/library/LibraryView';
 import { ChapterGraphView } from './features/graphs/ChapterGraphView';
 import { TopicGraphView } from './features/graphs/TopicGraphView';
 import { LessonStudioView } from './features/lessons/LessonStudioView';
+import { StudyFlowView } from './features/studyflow/StudyFlowView';
 
-type View = 'dashboard' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab';
+type View = 'dashboard' | 'studyflow' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab';
 
 export default function App() {
   const [view, setView] = useState<View>('dashboard');
@@ -79,9 +80,15 @@ export default function App() {
     return out;
   }, [manifest, topicGraph, q]);
 
+  const openNoteByPath = (relPath: string) => {
+    const id = manifest?.byPath[relPath];
+    if (id) openNote(id);
+  };
+
   const navItems: { id: View; label: string; accent?: boolean }[] = [
     { id: 'dashboard', label: 'Dashboard' },
-    { id: 'lab', label: 'Visual Lab (Ch 3)', accent: true },
+    { id: 'studyflow', label: 'Study Flow (6 & 10)', accent: true },
+    { id: 'lab', label: 'Visual Lab (Ch 3)' },
     { id: 'library', label: 'Library' },
     { id: 'chapter-graph', label: 'Chapter Graph' },
     { id: 'topic-graph', label: 'Topic Graph' },
@@ -152,6 +159,7 @@ export default function App() {
                 onOpenTopics={() => setView('topic-graph')}
               />
             )}
+            {view === 'studyflow' && <StudyFlowView onOpenRefPath={openNoteByPath} />}
             {view === 'lab' && <LessonStudioView />}
             {view === 'library' && (
               <LibraryView
