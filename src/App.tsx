@@ -8,8 +8,9 @@ import { ChapterGraphView } from './features/graphs/ChapterGraphView';
 import { TopicGraphView } from './features/graphs/TopicGraphView';
 import { LessonStudioView } from './features/lessons/LessonStudioView';
 import { StudyFlowView } from './features/studyflow/StudyFlowView';
+import { ReferenceBooksView } from './features/books/ReferenceBooksView';
 
-type View = 'dashboard' | 'studyflow' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab';
+type View = 'dashboard' | 'studyflow' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab' | 'books';
 
 export default function App() {
   const [view, setView] = useState<View>('dashboard');
@@ -78,6 +79,8 @@ export default function App() {
       recordVisit({ key: 'view:chapter-graph', view: 'chapter-graph', title: 'Chapter Graph (247 chapters)', subtitle: 'Class 6 → 12 dependencies' });
     } else if (next === 'topic-graph') {
       recordVisit({ key: 'view:topic-graph', view: 'topic-graph', title: 'Topic Graph (1,237 topics)', subtitle: 'Per-grade & Hybrid links' });
+    } else if (next === 'books') {
+      recordVisit({ key: 'view:books', view: 'books', title: 'Reference Books (Class 6 → 12)', subtitle: 'PDF checklist & tracker' });
     }
   };
 
@@ -122,6 +125,7 @@ export default function App() {
     { id: 'library', label: 'Library' },
     { id: 'chapter-graph', label: 'Chapter Graph' },
     { id: 'topic-graph', label: 'Topic Graph' },
+    { id: 'books', label: 'Reference Books' },
   ];
 
   return (
@@ -203,6 +207,7 @@ export default function App() {
             )}
             {view === 'chapter-graph' && <ChapterGraphView data={chGraph} onOpenNote={openNote} />}
             {view === 'topic-graph' && <TopicGraphView data={topicGraph} onOpenNote={openNote} />}
+            {view === 'books' && <ReferenceBooksView />}
           </>
         )}
       </main>

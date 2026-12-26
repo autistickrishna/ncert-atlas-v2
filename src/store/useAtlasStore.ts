@@ -11,7 +11,7 @@ export interface RecallEntry {
 
 export interface RecentPage {
   key: string;
-  view: 'studyflow' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab';
+  view: 'studyflow' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab' | 'books';
   noteId?: string;
   title: string;
   subtitle: string;
