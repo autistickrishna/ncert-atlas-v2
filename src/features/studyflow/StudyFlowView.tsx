@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, PenTool, AlertTriangle }
 import { MagnetLab } from '../../components/visualizers/MagnetLab';
 import { CarbonChainLab, CovalentDotLab } from '../../components/visualizers/CarbonLab';
 import { PaperSketch } from '../../components/visualizers/PaperSketches';
+import { CarbonM1Visual } from '../../components/visualizers/CarbonM1Visuals';
 import { CARBON_M1_DEEP_SECTIONS, type DeepSectionData } from './deepCarbonM1';
 import { useAtlasStore } from '../../store/useAtlasStore';
 
@@ -590,6 +591,11 @@ export function StudyFlowView({ onOpenRefPath }: Props) {
                         <div className="space-y-2.5 text-[14.8px] leading-relaxed text-slate-700 font-serif">
                           {sec.body.map((b, bi) => <p key={bi}>{b}</p>)}
                         </div>
+                        {sec.visualId && (
+                          <div className="pt-1">
+                            <CarbonM1Visual id={sec.visualId} />
+                          </div>
+                        )}
                         {sec.miniTable && (
                           <div className="overflow-x-auto pt-1">
                             <table className="w-full border-collapse text-xs border border-slate-200">

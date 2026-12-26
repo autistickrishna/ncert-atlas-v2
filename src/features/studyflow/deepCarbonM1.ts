@@ -2,6 +2,7 @@ export interface DeepSectionData {
   tag: string;
   heading: string;
   body: string[];
+  visualId?: string;
   callout?: { title: string; text: string; tone: 'blue' | 'amber' | 'emerald' | 'violet' };
   miniTable?: { headers: string[]; rows: string[][] };
 }
@@ -10,6 +11,7 @@ export const CARBON_M1_DEEP_SECTIONS: DeepSectionData[] = [
   {
     tag: '1A · Root Foundations — Zero Assumed Knowledge',
     heading: 'Before Carbon: What Actually Causes ANY Chemical Bond?',
+    visualId: '1a-shells',
     body: [
       'Every atom consists of two distinct parts: a tiny, extraordinarily dense nucleus holding positive protons (+) and neutral neutrons (0), surrounded by a vast cloud of tiny, fast-moving negative electrons (−). If a stadium were an atom, the nucleus would be a marble sitting on the center spot — and the electrons would be dust specks drifting around the top stands.',
       'Because protons are locked deeply inside the nucleus, ordinary chemical reactions never touch them. ALL of chemistry — burning wood, rusting iron, digesting food, forming DNA — is strictly the story of outer electrons rearranging themselves between neighboring nuclei.',
@@ -40,6 +42,7 @@ export const CARBON_M1_DEEP_SECTIONS: DeepSectionData[] = [
   {
     tag: '1B · First-Principles Energy Test on Carbon (Z = 6)',
     heading: 'Why Both C⁴⁻ and C⁴⁺ Fail Catastrophically (With Real Numbers)',
+    visualId: '1b-energy',
     body: [
       'Carbon sits in the exact middle of the second period: shells (2, 4). To reach a filled noble-gas shell by pure electron transfer (ionic bonding), Carbon faces two symmetrical options: gain 4 electrons to imitate Neon (2, 8), or lose 4 electrons to imitate Helium (2). Let’s calculate why BOTH fail completely.',
       'TEST 1 — Why Gaining 4 Electrons (C⁴⁻) Fails: Carbon’s nucleus contains only 6 positive protons. Adding 1 extra electron (C⁻) is just barely tolerated. Adding a 2nd, 3rd, and 4th negative electron forces 10 mutually repelling negative charges to orbit around only 6 positive protons (a severe 6 : 10 charge imbalance!). The outer shell swells outward, electron–electron repulsion explodes, and the extra electrons refuse to stay bound. In fact, adding electrons beyond the first one actually COSTS energy instead of releasing it.',
@@ -64,6 +67,7 @@ export const CARBON_M1_DEEP_SECTIONS: DeepSectionData[] = [
   {
     tag: '1C · How Covalent Sharing Actually Holds Two Atoms Together',
     heading: 'The Electrostatic Glue & The “Goldilocks” Bond Length',
+    visualId: '1c-bond-valley',
     body: [
       'A textbook shortcut says “two atoms share electrons and become friends.” Here is what physically happens between two approaching Hydrogen atoms (each has 1 proton and 1 electron):',
       '• Far apart: Neither atom feels the other. Potential energy = 0.',
@@ -89,6 +93,7 @@ export const CARBON_M1_DEEP_SECTIONS: DeepSectionData[] = [
   {
     tag: '1D · Emergent Properties — Why Scale Separation Explains Everything',
     heading: 'Inside the Molecule (Strong) vs Between Molecules (Weak)',
+    visualId: '1d-scale',
     body: [
       'One of the biggest errors in Class 10 Chemistry is mixing up two totally different scales of force: (1) Intramolecular bonds — the super-strong covalent bond INSIDE a single CH₄ molecule, and (2) Intermolecular forces — the very weak attractions BETWEEN two separate CH₄ molecules sitting near each other.',
       'When you boil methane or melt candle wax, you do NOT snap any C–H or C–C covalent bonds! The molecules stay completely intact — you only pull separate molecules apart from each other. Because the forces between neutral covalent molecules are weak, very little heat energy is needed:',
@@ -105,6 +110,7 @@ export const CARBON_M1_DEEP_SECTIONS: DeepSectionData[] = [
   {
     tag: '1E · Edge Points, Exceptions & Myths (The Honest Class 11–12 Truth)',
     heading: 'Where Simplified Class 10 Rules Bend or Break',
+    visualId: '1e-spectrum',
     body: [
       'School textbooks simplify early chapters so beginners aren’t buried. Knowing the real boundary conditions now keeps you from having to “unlearn” myths in Class 11–12:',
       '• Myth 1 — “Carbon can NEVER carry a charge.” Reality: Carbon cannot form stable crystalline C⁴⁺/C⁴⁻ salts, yet during organic reactions it regularly forms short-lived charged intermediates: Carbocations (R₃C⁺, 6 valence e⁻, electron-hungry), Carbanions (R₃C⁻, 8 valence e⁻ with a negative lone pair), and Free Radicals (R₃C·, 7 valence e⁻, neutral yet fiercely reactive). In Class 12, those three decide the outcome of nearly every mechanism!',
