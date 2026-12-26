@@ -13,11 +13,19 @@ interface ModuleTable {
   rows: string[][];
 }
 
+interface DeepSection {
+  tag: string;
+  heading: string;
+  body: string[];
+  callout?: { title: string; text: string; tone: 'blue' | 'amber' | 'emerald' | 'violet' };
+}
+
 interface FlowModule {
   code: string;
   title: string;
   model?: string;
   paragraphs: string[];
+  deepSections?: DeepSection[];
   table?: ModuleTable;
   steps?: { label: string; detail: string }[];
   contrast?: { a: string; b: string; diff: string; why: string }[];
@@ -269,19 +277,86 @@ const CHAPTERS: Record<ChapterKey, FlowChapter> = {
     modules: [
       {
         code: 'Module 1',
-        title: 'Why Carbon Refuses to Form Ionic Bonds',
-        model: 'First Principles (Energy Problem)',
+        title: 'Why Carbon Forms Covalent Bonds (Full First-Principles Deep Dive)',
+        model: 'First Principles · Energy Minimization · Boundary Thinking',
         paragraphs: [
-          'Start from Class 9 atomic structure: Carbon has atomic number Z = 6, so its electron shells hold (2, 4). Every atom wants a filled noble-gas outer shell (like Helium’s 2 or Neon’s 2, 8). At first glance, Carbon has two obvious ionic choices: gain 4 electrons or lose 4 electrons.',
-          'Test Choice A (gain 4 → C⁴⁻): Carbon’s tiny nucleus of just 6 protons would have to hold 10 negatively charged electrons tightly — the extra electron–electron repulsion makes it unstable. Test Choice B (lose 4 → C⁴⁺): ripping away 4 electrons one by one requires a massive amount of energy.',
-          'Since both ionic exits are blocked, Carbon takes the only energetically smart route left: sharing its 4 outer electrons with other atoms. That shared-pair bond is called a covalent bond.',
+          'Most textbooks start Chapter 4 with one rushed sentence: “Carbon has 4 valence electrons, so it shares them to form covalent bonds.” That single shortcut forces you to memorize the entire rest of Organic Chemistry blindly. Let’s build it slowly from scratch—no skipped logic, no hand-waving—so every rule ahead feels inevitable.',
         ],
-        steps: [
-          { label: 'Carbon (Z=6)', detail: 'Shell config = (2, 4) → 4 valence electrons.' },
-          { label: 'C⁴⁻ blocked', detail: '6 protons cannot stably hold 10 electrons.' },
-          { label: 'C⁴⁺ blocked', detail: 'Removing 4 electrons costs enormous energy.' },
-          { label: 'Smart exit', detail: 'Share 4 electrons → COVALENT bonding!' },
+        deepSections: [
+          {
+            tag: '1A · Root Prerequisite Check (From Class 8–9)',
+            heading: 'What Actually Makes Two Atoms Bond?',
+            body: [
+              'Every atom has a tiny, dense positive nucleus (protons + neutrons) surrounded by negative electrons arranged in shells: K (max 2), L (max 8), M (max 8 for the first 20 elements).',
+              'Atoms with a completely filled outer shell — noble gases like Helium (2) and Neon (2, 8) — are already in a deep energy valley, so they barely react with anything. Other atoms react purely because rearranging electrons (transferring or sharing them) lowers their total energy and lets them reach a stable filled outer shell.',
+              'Sanity check: In NaCl (table salt), Sodium (2, 8, 1) loses just 1 electron to become Na⁺ (2, 8), and Chlorine (2, 8, 7) gains that 1 electron to become Cl⁻ (2, 8, 8). Opposite charges then pull together tightly — that is an ionic bond.',
+            ],
+            callout: {
+              title: 'Micro-Repair Rule',
+              text: 'If you forget an element’s shell layout, just fill K→2, L→8, M→8 using its atomic number Z. For Carbon, Z = 6: put 2 in K, leaving 4 in L → (2, 4).',
+              tone: 'blue',
+            },
+          },
+          {
+            tag: '1B · The Opening Tension (First Principles Energy Test)',
+            heading: 'Test Both Ionic Options for Carbon (2, 4) — Why Both Fail',
+            body: [
+              'Carbon sits right in the middle of the second row: 4 outer electrons, needing either +4 more to reach Neon (2, 8) or −4 removed to drop down to Helium (2). Let’s test BOTH options honestly using plain electrostatic forces:',
+              'Option 1 — Gain 4 electrons to become C⁴⁻ (2, 8): Carbon only has 6 positive protons in its nucleus. Trying to grip 10 negative electrons with just 6 protons creates fierce electron–electron repulsion in the outer shell. The nucleus physically cannot hold 4 extra electrons stably.',
+              'Option 2 — Lose 4 electrons to become C⁴⁺ (2): Removing the 1st electron from a neutral atom takes energy. Once it’s gone, the remaining 5 electrons are pulled even more tightly by those 6 protons — so removing the 2nd takes much more energy, the 3rd even more, and the 4th requires an enormous amount of energy that ordinary chemical reactions simply cannot supply.',
+            ],
+            callout: {
+              title: 'Systems Thinking — Energy Minimization',
+              text: 'Nature never picks a path that costs huge energy when a cheaper stable valley exists. When transferring 4 electrons fails in both directions, the ONLY way forward is sharing.',
+              tone: 'emerald',
+            },
+          },
+          {
+            tag: '1C · How Sharing Actually Works (No Hand-Waving)',
+            heading: 'Why a Shared Pair Holds Two Atoms Together',
+            body: [
+              'When Carbon meets four Hydrogen atoms (each H has 1 electron, needing 1 more to feel like Helium’s 2), their outer electron clouds overlap. One electron from Carbon and one from Hydrogen spend time right in the region BETWEEN the two nuclei.',
+              'Why is that stable? Because that negative shared pair is simultaneously pulled inward by BOTH positive nuclei — like a strong electrostatic bridge gluing the atoms together! Neither atom loses ownership; both get to count the shared pair toward their full shell.',
+              'Count every electron in Methane (CH₄) carefully: Carbon started with 4 outer e⁻ and gets 1 shared from each of the 4 H atoms → 4 + 4 = 8 (full octet!). Each Hydrogen started with 1 e⁻ and gets 1 shared from Carbon → 1 + 1 = 2 (full duplet!).',
+            ],
+          },
+          {
+            tag: '1D · Boundary & Edge-Point Check (Where the Rule Has Exceptions!)',
+            heading: 'Wait — Can Carbon NEVER Form Ions?',
+            body: [
+              'Class 10 simplifies the rule to “Carbon forms covalent bonds.” That is true for almost all stable organic molecules — yet knowing the real edge points protects you from surprises in Class 11–12:',
+              '• Reactive Intermediates (Class 11–12 Organic): During chemical reactions, Carbon temporarily exists as short-lived charged species — carbocations (C⁺ with 6 electrons, electron-poor) and carbanions (C⁻ with a lone pair, electron-rich). They don’t sit stably in a bottle like NaCl, yet they decide the exact path of SN1, SN2, and E1 reactions!',
+              '• Metal Carbides: With strongly electropositive metals (like CaC₂ or Al₄C₃), bonds take on significant ionic character — proving chemistry is always a spectrum from purely covalent to purely ionic, never a hard brick wall.',
+            ],
+            callout: {
+              title: 'Edge-Case Thinking Takeaway',
+              text: 'Every rule in science has a domain where it holds. For stable neutral Carbon compounds in everyday life: covalent sharing wins completely.',
+              tone: 'amber',
+            },
+          },
+          {
+            tag: '1E · System Zoom-Out (Where This Connects)',
+            heading: 'How This One Insight Unlocks Chapters Ahead',
+            body: [
+              'Because Carbon shares electrons directionally (instead of packing nondirectional +/− ions like NaCl), molecules have definite 3D shapes (Class 11 VSEPR & Hybridisation), weak intermolecular forces (explaining low melting/boiling points and why fuels evaporate easily), and zero free ions (explaining why pure organic liquids don’t conduct electricity).',
+              'Everything coming next in Modules 2–6 — double/triple bonds, catenation, diamond vs graphite, functional groups, reactions, and soap micelles — grows straight out of this single shared-pair mechanism.',
+            ],
+            callout: {
+              title: 'Next Grade Connection',
+              text: 'Class 9 Atomic Structure (2, 8, 8) → HERE (Covalent Sharing) → Class 11 Ch 4 Chemical Bonding (Hybridisation sp³/sp²/sp) → Class 12 Organic Mechanisms.',
+              tone: 'violet',
+            },
+          },
         ],
+        table: {
+          headers: ['Element (Z)', 'Shells', 'Best Strategy', 'Why That Wins', 'Typical Bond'],
+          rows: [
+            ['Sodium (11)', '2, 8, 1', 'Lose 1 e⁻ → Na⁺', 'Tiny energy cost to drop 1 lonely electron', 'Ionic'],
+            ['Chlorine (17)', '2, 8, 7', 'Gain 1 e⁻ → Cl⁻', '17 protons easily pull 1 extra electron', 'Ionic'],
+            ['Carbon (6)', '2, 4', 'Share 4 e⁻', 'Both C⁴⁺ and C⁴⁻ are energetically blocked', 'Covalent'],
+            ['Silicon (14)', '2, 8, 4', 'Share 4 e⁻ (weaker)', 'Larger atom → weaker Si–Si chains than C–C', 'Covalent (shorter chains)'],
+          ],
+        },
         worthNoting: [
           'Carbon (Z = 6) = (2, 4). Neither C⁴⁺ nor C⁴⁻ forms easily.',
           'Therefore Carbon forms covalent bonds by SHARING electrons.',
@@ -575,6 +650,37 @@ export function StudyFlowView({ onOpenRefPath }: Props) {
               <div className="space-y-3.5 text-[15px] leading-relaxed text-slate-700 font-serif">
                 {mod.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
               </div>
+
+              {/* Extensive Deep Sections (for full-volume modules) */}
+              {mod.deepSections && (
+                <div className="space-y-6 pt-2">
+                  {mod.deepSections.map((sec) => {
+                    const toneCls =
+                      sec.callout?.tone === 'emerald'
+                        ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                        : sec.callout?.tone === 'amber'
+                        ? 'border-amber-300 bg-amber-50/70 text-amber-950'
+                        : sec.callout?.tone === 'violet'
+                        ? 'border-violet-200 bg-violet-50/70 text-violet-950'
+                        : 'border-blue-200 bg-blue-50/70 text-blue-950';
+                    return (
+                      <section key={sec.tag} className="space-y-2.5 border-t border-slate-100 pt-5">
+                        <div className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">{sec.tag}</div>
+                        <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">{sec.heading}</h2>
+                        <div className="space-y-2.5 text-[14.8px] leading-relaxed text-slate-700 font-serif">
+                          {sec.body.map((b, bi) => <p key={bi}>{b}</p>)}
+                        </div>
+                        {sec.callout && (
+                          <div className={`rounded-lg border px-4 py-3 text-xs leading-relaxed ${toneCls}`}>
+                            <div className="font-extrabold uppercase tracking-wider text-[10px] mb-0.5 opacity-80">{sec.callout.title}</div>
+                            <div>{sec.callout.text}</div>
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Interactive Visual */}
               {mod.visual === 'magnet' && <MagnetLab />}
