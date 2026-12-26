@@ -1,0 +1,187 @@
+import { useState } from 'react';
+import { ArrowRight, CheckCircle2, Download, RefreshCw, Sparkles, Upload } from 'lucide-react';
+import { STAGES, type ManifestData, type TopicsGraphData } from '../../types';
+import { useAtlasStore } from '../../store/useAtlasStore';
+
+interface Props {
+  manifest: ManifestData;
+  topicsGraph: TopicsGraphData;
+  onOpenLab: () => void;
+  onJumpStage: (stage: string) => void;
+  onOpenTopics: () => void;
+}
+
+export function DashboardView({ manifest, topicsGraph, onOpenLab, onJumpStage, onOpenTopics }: Props) {
+  const { progress, recallQueue, completeRecall, flaggedTraps, prereqResults, importState } = useAtlasStore();
+  const [rebuildMsg, setRebuildMsg] = useState<string | null>(null);
+
+  const chapters = manifest.notes.filter((n) => n.isChapter);
+  const mastered = chapters.filter((c) => progress[c.id] === 'mastered').length;
+  const pct = chapters.length ? Math.round((mastered / chapters.length) * 100) : 0;
+  const circ = 2 * Math.PI * 42;
+  const due = recallQueue.filter((r) => r.nextDue <= Date.now());
+
+  const handleExport = () => {
+    const payload = JSON.stringify({ progress, flaggedTraps, prereqResults, recallQueue }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ncert-atlas-progress.json';
+    a.click();
+  };
+
+  const handleImport = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'application/json';
+    inp.onchange = async () => {
+      const f = inp.files?.[0];
+      if (!f) return;
+      try {
+        importState(JSON.parse(await f.text()));
+        setRebuildMsg('Progress imported cleanly.');
+      } catch {
+        setRebuildMsg('Invalid JSON backup file.');
+      }
+    };
+    inp.click();
+  };
+
+  const handleLocalRebuild = async () => {
+    setRebuildMsg('Rebuilding from Obsidian vault…');
+    try {
+      const res = await fetch('/local/rebuild');
+      const d = await res.json();
+      setRebuildMsg(d.ok ? 'Vault recompiled cleanly! Refresh to load latest.' : `Error: ${d.error}`);
+    } catch {
+      setRebuildMsg('Local rebuild bridge is available only during `npm run dev`.');
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto px-5 py-7 space-y-6">
+      {/* Hero */}
+      <section className="rounded-2xl bg-gradient-to-br from-slate-900 via-blue-900 to-violet-900 text-white p-7 md:p-9 shadow-lg grid grid-cols-1 md:grid-cols-[1.45fr_0.55fr] gap-6 items-center">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-widest text-blue-300 mb-2">
+            NCERT Atlas v2 · Interactive Study OS
+          </div>
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
+            Play first. See the connection. Then lock it onto paper.
+          </h1>
+          <p className="text-sm text-blue-100/85 mt-3 max-w-xl leading-relaxed">
+            Built for Class 6 → Class 12 PCMB mastery: 5 live physics visualizers, separate Chapter &amp; per-grade Topic/Hybrid graphs, and a local spaced-repetition queue saved right on your machine.
+          </p>
+          <div className="flex flex-wrap gap-2.5 mt-5">
+            <button onClick={onOpenLab} className="inline-flex items-center gap-1.5 rounded-lg bg-white text-slate-900 px-4 py-2 text-xs font-bold hover:bg-blue-50">
+              <Sparkles size={14} /> Open Ch 3 Visual Lab
+            </button>
+            <button onClick={onOpenTopics} className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 text-white px-4 py-2 text-xs font-semibold hover:bg-white/20">
+              Explore Topic Graph <ArrowRight size={14} />
+            </button>
+          </div>
+        </div>
+        <div className="rounded-xl bg-white/10 border border-white/20 p-5 text-center">
+          <svg width="108" height="108" viewBox="0 0 108 108" className="mx-auto">
+            <circle cx="54" cy="54" r="42" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="10" />
+            <circle
+              cx="54" cy="54" r="42" fill="none" stroke="#34d399" strokeWidth="10" strokeLinecap="round"
+              strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} transform="rotate(-90 54 54)"
+            />
+            <text x="54" y="60" textAnchor="middle" fill="#fff" fontSize="22" fontWeight="800">{pct}%</text>
+          </svg>
+          <div className="text-sm font-bold mt-2">{mastered} / {chapters.length} Mastered</div>
+          <div className="text-[11px] text-blue-100/75">{due.length} recall item(s) due today</div>
+        </div>
+      </section>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { v: chapters.length, l: 'NCERT Chapters (6 → 12)' },
+          { v: topicsGraph.topics.length.toLocaleString(), l: 'Real Sub-Topics' },
+          { v: topicsGraph.topicEdges.length.toLocaleString(), l: 'Cross-Grade Links' },
+          { v: '5', l: 'Live Ch 3 Visual Labs' },
+        ].map((k) => (
+          <div key={k.l} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="text-2xl font-extrabold text-slate-900 tracking-tight">{k.v}</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">{k.l}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Due Today Recall + Local System Actions */}
+      <div className="grid grid-cols-1 md:grid-cols-[1.35fr_0.65fr] gap-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-sm font-bold text-slate-900">Due Today · Spaced Repetition Queue</h2>
+            <span className="text-xs text-slate-500">{recallQueue.length} scheduled</span>
+          </div>
+          <div className="space-y-2">
+            {recallQueue.map((r) => {
+              const isDue = r.nextDue <= Date.now();
+              return (
+                <div key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs">
+                  <div>
+                    <div className="font-semibold text-slate-900">{r.label}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {isDue ? 'Due now' : `Next in ${r.intervalDays}d`}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => completeRecall(r.id)}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-white px-2.5 py-1 font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <CheckCircle2 size={13} /> Done
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-2.5">
+          <h2 className="text-sm font-bold text-slate-900">Local System Tools</h2>
+          <button onClick={handleLocalRebuild} className="w-full flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            <RefreshCw size={14} /> Rebuild Data from Vault
+          </button>
+          <button onClick={handleExport} className="w-full flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            <Download size={14} /> Export Progress Backup (JSON)
+          </button>
+          <button onClick={handleImport} className="w-full flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            <Upload size={14} /> Import Progress Backup
+          </button>
+          {rebuildMsg && <div className="text-[11px] text-blue-700 font-medium pt-1">{rebuildMsg}</div>}
+        </div>
+      </div>
+
+      {/* Class Jump Grid */}
+      <div>
+        <h2 className="text-sm font-bold text-slate-900 mb-3">Jump by Class (Class 6 → Class 12)</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {STAGES.map((st) => {
+            const list = chapters.filter((c) => c.stage === st);
+            const done = list.filter((c) => progress[c.id] === 'mastered').length;
+            const sp = list.length ? Math.round((done / list.length) * 100) : 0;
+            return (
+              <button
+                key={st}
+                onClick={() => onJumpStage(st)}
+                className="text-left rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-blue-400 transition"
+              >
+                <div className="flex justify-between items-baseline mb-2">
+                  <strong className="text-sm text-slate-900">{st}</strong>
+                  <span className="text-[11px] text-slate-500 font-semibold">{list.length} ch</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full bg-blue-600 rounded-full" style={{ width: `${sp}%` }} />
+                </div>
+                <div className="text-[11px] text-slate-500 mt-1.5">{done} mastered · {sp}%</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

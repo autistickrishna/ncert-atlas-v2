@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+:root {
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --surface-soft: #f8fafc;
+  --border: #e5e7eb;
+  --border-strong: #cbd5e1;
+  --ink: #0f172a;
+  --body: #334155;
+  --muted: #64748b;
+  --accent: #1d4ed8;
+  --accent-soft: #eff6ff;
+}
+
+html.dark {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-soft: #1e293b;
+  --border: #1f2937;
+  --border-strong: #334155;
+  --ink: #f8fafc;
+  --body: #cbd5e1;
+  --muted: #94a3b8;
+  --accent: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+}
+
+html, body, #root {
+  min-height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.paper-prose h1 { font-size: 1.75rem; font-weight: 800; color: var(--ink); margin: 0 0 0.9rem; line-height: 1.2; letter-spacing: -0.02em; }
+.paper-prose h2 { font-size: 1.2rem; font-weight: 700; color: var(--ink); margin: 1.65rem 0 0.65rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border); }
+.paper-prose h3 { font-size: 0.98rem; font-weight: 700; color: var(--ink); margin: 1.2rem 0 0.45rem; }
+.paper-prose p { margin: 0 0 0.75rem; color: var(--body); line-height: 1.7; }
+.paper-prose ul, .paper-prose ol { margin: 0.4rem 0 0.9rem; padding-left: 1.35rem; color: var(--body); line-height: 1.68; }
+.paper-prose li { margin-bottom: 0.3rem; }
+.paper-prose table { width: 100%; border-collapse: collapse; margin: 0.9rem 0; font-size: 0.84rem; }
+.paper-prose th, .paper-prose td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.paper-prose th { background: var(--surface-soft); font-weight: 600; color: var(--ink); }
+.paper-prose code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; background: var(--surface-soft); border: 1px solid var(--border); padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+.paper-prose pre { background: #0f172a; color: #e2e8f0; padding: 0.9rem; border-radius: 0.55rem; overflow-x: auto; font-size: 0.8rem; }
+.paper-prose pre code { background: none; border: none; padding: 0; color: inherit; }
+.paper-prose blockquote { border-left: 3px solid var(--accent); background: var(--surface-soft); padding: 0.65rem 0.95rem; border-radius: 0.5rem; margin: 0.9rem 0; }
+.paper-prose a.wikilink { color: var(--accent); background: var(--accent-soft); padding: 0.08rem 0.4rem; border-radius: 0.3rem; font-size: 0.88em; font-weight: 500; text-decoration: none; cursor: pointer; }
+.paper-prose a.wikilink:hover { text-decoration: underline; }
+
+.dot-paper {
+  background-color: #ffffff;
+  background-image: radial-gradient(#e2e8f0 0.95px, transparent 0.95px);
+  background-size: 18px 18px;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+}

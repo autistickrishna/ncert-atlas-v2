@@ -1,0 +1,217 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Moon, Search, Sun, X } from 'lucide-react';
+import type { ChapterGraphData, ManifestData, TopicsGraphData } from './types';
+import { useAtlasStore } from './store/useAtlasStore';
+import { DashboardView } from './features/dashboard/DashboardView';
+import { LibraryView } from './features/library/LibraryView';
+import { ChapterGraphView } from './features/graphs/ChapterGraphView';
+import { TopicGraphView } from './features/graphs/TopicGraphView';
+import { LessonStudioView } from './features/lessons/LessonStudioView';
+
+type View = 'dashboard' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab';
+
+export default function App() {
+  const [view, setView] = useState<View>('dashboard');
+  const [manifest, setManifest] = useState<ManifestData | null>(null);
+  const [chGraph, setChGraph] = useState<ChapterGraphData | null>(null);
+  const [topicGraph, setTopicGraph] = useState<TopicsGraphData | null>(null);
+  const [libStage, setLibStage] = useState('Class 11');
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const { dark, toggleDark } = useAtlasStore();
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+  }, [dark]);
+
+  useEffect(() => {
+    Promise.all([
+      fetch('./data/manifest.json').then((r) => r.json()),
+      fetch('./data/chapter-graph.json').then((r) => r.json()),
+      fetch('./data/topics-graph.json').then((r) => r.json()),
+    ]).then(([m, c, t]) => {
+      setManifest(m);
+      setChGraph(c);
+      setTopicGraph(t);
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+        setQ('');
+      }
+      if (e.key === 'Escape') setSearchOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const openNote = (id: string) => {
+    const hit = manifest?.notes.find((n) => n.id === id);
+    if (hit) setLibStage(hit.stage);
+    setActiveNoteId(id);
+    setView('library');
+    setSearchOpen(false);
+  };
+
+  const searchHits = useMemo(() => {
+    if (!manifest) return [];
+    const term = q.trim().toLowerCase();
+    const out: { id: string; noteId: string; title: string; tag: string; isTopic?: boolean }[] = [];
+    for (const n of manifest.notes) {
+      if (!term || `${n.code} ${n.title} ${n.stage} ${n.lane}`.toLowerCase().includes(term)) {
+        out.push({ id: n.id, noteId: n.id, title: `${n.code ? n.code + ' · ' : ''}${n.title}`, tag: `${n.stage} · ${n.lane}` });
+      }
+      if (out.length >= 16) break;
+    }
+    if (term && topicGraph) {
+      for (const t of topicGraph.topics) {
+        if (out.length >= 28) break;
+        if (t.name.toLowerCase().includes(term)) {
+          out.push({ id: t.id, noteId: t.noteId, title: `Topic: ${t.name}`, tag: `${t.stage} · ${t.chCode}`, isTopic: true });
+        }
+      }
+    }
+    return out;
+  }, [manifest, topicGraph, q]);
+
+  const navItems: { id: View; label: string; accent?: boolean }[] = [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'lab', label: 'Visual Lab (Ch 3)', accent: true },
+    { id: 'library', label: 'Library' },
+    { id: 'chapter-graph', label: 'Chapter Graph' },
+    { id: 'topic-graph', label: 'Topic Graph' },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--ink)]">
+      {/* Top Bar */}
+      <header className="no-print sticky top-0 z-50 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-4 flex items-center justify-between gap-3">
+        <button onClick={() => setView('dashboard')} className="flex items-center gap-2.5 shrink-0">
+          <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-700 to-violet-700 text-white font-extrabold text-sm flex items-center justify-center shadow-sm">
+            A
+          </span>
+          <span className="text-sm font-bold tracking-tight text-slate-900">
+            NCERT <span className="text-blue-700">Atlas v2</span>
+          </span>
+        </button>
+
+        <nav className="flex items-center gap-1 overflow-x-auto">
+          {navItems.map((n) => (
+            <button
+              key={n.id}
+              onClick={() => setView(n.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                view === n.id
+                  ? 'bg-blue-50 text-blue-700'
+                  : n.accent
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {n.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => { setSearchOpen(true); setQ(''); }}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-500 hover:border-blue-400 hover:text-slate-800"
+          >
+            <Search size={13} />
+            <span className="hidden sm:inline">Search…</span>
+            <kbd className="text-[10px] font-mono bg-white border border-slate-200 rounded px-1">⌘K</kbd>
+          </button>
+          <button
+            onClick={toggleDark}
+            className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:border-blue-400"
+            title="Toggle theme"
+          >
+            {dark ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">
+        {!manifest || !chGraph || !topicGraph ? (
+          <div className="p-12 text-center text-sm text-slate-500">Loading NCERT Atlas v2 data…</div>
+        ) : (
+          <>
+            {view === 'dashboard' && (
+              <DashboardView
+                manifest={manifest}
+                topicsGraph={topicGraph}
+                onOpenLab={() => setView('lab')}
+                onJumpStage={(s) => { setLibStage(s); setActiveNoteId(null); setView('library'); }}
+                onOpenTopics={() => setView('topic-graph')}
+              />
+            )}
+            {view === 'lab' && <LessonStudioView />}
+            {view === 'library' && (
+              <LibraryView
+                manifest={manifest}
+                initialStage={libStage}
+                activeNoteId={activeNoteId}
+                onSelectNote={openNote}
+                onOpenLab={() => setView('lab')}
+              />
+            )}
+            {view === 'chapter-graph' && <ChapterGraphView data={chGraph} onOpenNote={openNote} />}
+            {view === 'topic-graph' && <TopicGraphView data={topicGraph} onOpenNote={openNote} />}
+          </>
+        )}
+      </main>
+
+      {/* Global Search Modal */}
+      {searchOpen && (
+        <div
+          className="no-print fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-sm pt-[12vh] px-4"
+          onClick={() => setSearchOpen(false)}
+        >
+          <div
+            className="max-w-xl mx-auto rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200">
+              <Search size={16} className="text-slate-400" />
+              <input
+                autoFocus
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search 309 notes and 1,237 sub-topics…"
+                className="flex-1 outline-none text-sm text-slate-900"
+              />
+              <button onClick={() => setSearchOpen(false)} className="text-slate-400 hover:text-slate-700">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="max-h-96 overflow-y-auto p-2 space-y-0.5">
+              {searchHits.map((h) => (
+                <button
+                  key={h.id}
+                  onClick={() => openNote(h.noteId)}
+                  className="w-full text-left flex justify-between items-center gap-2 px-3 py-2 rounded-lg hover:bg-blue-50 text-xs"
+                >
+                  <span className="truncate font-medium text-slate-800">{h.title}</span>
+                  <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                    {h.tag}
+                  </span>
+                </button>
+              ))}
+              {searchHits.length === 0 && (
+                <div className="p-6 text-center text-xs text-slate-400">No matches found.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
