@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, PenTool, AlertTriangle } from 'lucide-react';
 import { MagnetLab } from '../../components/visualizers/MagnetLab';
 import { CarbonChainLab, CovalentDotLab } from '../../components/visualizers/CarbonLab';
+import { PaperSketch } from '../../components/visualizers/PaperSketches';
 import { useAtlasStore } from '../../store/useAtlasStore';
 
 type ChapterKey = 'magnets' | 'carbon';
@@ -637,27 +638,15 @@ export function StudyFlowView({ onOpenRefPath }: Props) {
                 </div>
               )}
 
-              {/* How This Module Looks on Paper */}
-              <div className="dot-paper rounded-lg border-2 border-slate-300 px-5 py-4 space-y-2.5 shadow-inner">
+              {/* Visual Blank-Paper Sketch */}
+              <div className="dot-paper rounded-lg border-2 border-slate-300 px-4 py-3.5 space-y-2 shadow-inner">
                 <div className="flex items-center justify-between border-b border-dashed border-slate-300 pb-1.5">
                   <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-                    <PenTool size={12} /> How to Lay This Out on Paper ({mod.code})
+                    <PenTool size={12} /> Paper Sketch ({mod.code})
                   </span>
-                  <span className="text-[10px] text-slate-400 font-medium">copy structure, not every word</span>
+                  <span className="text-[10px] text-slate-400 font-medium">draw it freehand with arrows &amp; boxes</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {mod.worthNoting.map((line, i) => (
-                    <div
-                      key={i}
-                      className={`rounded border px-3 py-2 text-xs font-medium text-slate-900 bg-white/90 ${
-                        i === mod.worthNoting.length - 1 && mod.worthNoting.length % 2 === 1 ? 'sm:col-span-2 border-amber-400 bg-amber-50/70' : 'border-slate-300'
-                      }`}
-                    >
-                      <span className="text-[10px] font-bold text-slate-400 mr-1.5">{i + 1}.</span>
-                      {line}
-                    </div>
-                  ))}
-                </div>
+                <PaperSketch id={`${chKey}-${modIdx}`} />
               </div>
 
               {/* Module Nav */}
