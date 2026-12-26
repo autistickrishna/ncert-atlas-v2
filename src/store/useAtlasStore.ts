@@ -9,12 +9,22 @@ export interface RecallEntry {
   intervalDays: number;
 }
 
+export interface RecentPage {
+  key: string;
+  view: 'studyflow' | 'library' | 'chapter-graph' | 'topic-graph' | 'lab';
+  noteId?: string;
+  title: string;
+  subtitle: string;
+  visitedAt: number;
+}
+
 interface AtlasState {
   dark: boolean;
   progress: Record<string, MasteryStatus>;
   flaggedTraps: string[];
   prereqResults: Record<string, boolean>;
   recallQueue: RecallEntry[];
+  recentPages: RecentPage[];
   toggleDark: () => void;
   cycleMastery: (noteId: string) => MasteryStatus;
   setMastery: (noteId: string, status: MasteryStatus) => void;
@@ -22,7 +32,8 @@ interface AtlasState {
   setPrereqResult: (id: string, passed: boolean) => void;
   scheduleRecall: (id: string, label: string, days?: number) => void;
   completeRecall: (id: string) => void;
-  importState: (raw: Partial<Pick<AtlasState, 'progress' | 'flaggedTraps' | 'prereqResults' | 'recallQueue'>>) => void;
+  recordVisit: (entry: Omit<RecentPage, 'visitedAt'>) => void;
+  importState: (raw: Partial<Pick<AtlasState, 'progress' | 'flaggedTraps' | 'prereqResults' | 'recallQueue' | 'recentPages'>>) => void;
 }
 
 const CYCLE: MasteryStatus[] = ['none', 'learning', 'practiced', 'mastered'];
@@ -35,6 +46,7 @@ export const useAtlasStore = create<AtlasState>()(
       progress: {},
       flaggedTraps: [],
       prereqResults: {},
+      recentPages: [],
       recallQueue: [
         {
           id: 'ch03-vectors-resolution',
@@ -94,12 +106,20 @@ export const useAtlasStore = create<AtlasState>()(
             return { ...r, intervalDays: nextDays, nextDue: Date.now() + nextDays * DAY_MS };
           }),
         })),
+      recordVisit: (entry) =>
+        set((s) => {
+          const filtered = s.recentPages.filter((p) => p.key !== entry.key);
+          return {
+            recentPages: [{ ...entry, visitedAt: Date.now() }, ...filtered].slice(0, 8),
+          };
+        }),
       importState: (raw) =>
         set((s) => ({
           progress: raw.progress ?? s.progress,
           flaggedTraps: raw.flaggedTraps ?? s.flaggedTraps,
           prereqResults: raw.prereqResults ?? s.prereqResults,
           recallQueue: raw.recallQueue ?? s.recallQueue,
+          recentPages: raw.recentPages ?? s.recentPages,
         })),
     }),
     { name: 'ncert-atlas-v2-store' }

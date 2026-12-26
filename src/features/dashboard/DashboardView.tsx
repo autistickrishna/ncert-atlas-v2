@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Download, RefreshCw, Sparkles, Upload } from 'lucide-react';
 import { STAGES, type ManifestData, type TopicsGraphData } from '../../types';
-import { useAtlasStore } from '../../store/useAtlasStore';
+import { useAtlasStore, type RecentPage } from '../../store/useAtlasStore';
 
 interface Props {
   manifest: ManifestData;
@@ -9,11 +9,23 @@ interface Props {
   onOpenLab: () => void;
   onJumpStage: (stage: string) => void;
   onOpenTopics: () => void;
+  onResumePage: (page: RecentPage) => void;
 }
 
-export function DashboardView({ manifest, topicsGraph, onOpenLab, onJumpStage, onOpenTopics }: Props) {
-  const { progress, recallQueue, completeRecall, flaggedTraps, prereqResults, importState } = useAtlasStore();
+function formatAgo(ts: number) {
+  const sec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 60) return 'just now';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return `${Math.floor(hr / 24)}d ago`;
+}
+
+export function DashboardView({ manifest, topicsGraph, onOpenLab, onJumpStage, onOpenTopics, onResumePage }: Props) {
+  const { progress, recallQueue, completeRecall, flaggedTraps, prereqResults, recentPages, importState } = useAtlasStore();
   const [rebuildMsg, setRebuildMsg] = useState<string | null>(null);
+  const lastPage = recentPages[0] || null;
 
   const chapters = manifest.notes.filter((n) => n.isChapter);
   const mastered = chapters.filter((c) => progress[c.id] === 'mastered').length;
@@ -60,6 +72,25 @@ export function DashboardView({ manifest, topicsGraph, onOpenLab, onJumpStage, o
 
   return (
     <div className="max-w-6xl mx-auto px-5 py-7 space-y-6">
+      {/* Continue Where You Left Off */}
+      {lastPage && (
+        <section className="rounded-2xl border-2 border-blue-200 bg-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">
+              Continue Where You Left Off · {formatAgo(lastPage.visitedAt)}
+            </div>
+            <div className="text-lg font-extrabold text-slate-900 mt-0.5 truncate">{lastPage.title}</div>
+            <div className="text-xs text-slate-500 mt-0.5">{lastPage.subtitle}</div>
+          </div>
+          <button
+            onClick={() => onResumePage(lastPage)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 text-white px-4 py-2.5 text-xs font-bold hover:bg-slate-800 shrink-0"
+          >
+            Resume Page <ArrowRight size={14} />
+          </button>
+        </section>
+      )}
+
       {/* Hero */}
       <section className="rounded-2xl bg-gradient-to-br from-slate-900 via-blue-900 to-violet-900 text-white p-7 md:p-9 shadow-lg grid grid-cols-1 md:grid-cols-[1.45fr_0.55fr] gap-6 items-center">
         <div>
@@ -109,6 +140,36 @@ export function DashboardView({ manifest, topicsGraph, onOpenLab, onJumpStage, o
           </div>
         ))}
       </div>
+
+      {/* Recently Visited History */}
+      {recentPages.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-sm font-bold text-slate-900">Recently Visited</h2>
+            <span className="text-xs text-slate-500">{recentPages.length} saved locally</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {recentPages.map((p, idx) => (
+              <button
+                key={p.key}
+                onClick={() => onResumePage(p)}
+                className={`text-left rounded-lg border p-3 transition ${
+                  idx === 0
+                    ? 'border-blue-300 bg-blue-50/50 hover:border-blue-500'
+                    : 'border-slate-200 bg-slate-50/60 hover:border-slate-400'
+                }`}
+              >
+                <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span>{idx === 0 ? 'Last visited' : p.view}</span>
+                  <span>{formatAgo(p.visitedAt)}</span>
+                </div>
+                <div className="text-xs font-bold text-slate-900 mt-1 line-clamp-2">{p.title}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5 truncate">{p.subtitle}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Due Today Recall + Local System Actions */}
       <div className="grid grid-cols-1 md:grid-cols-[1.35fr_0.65fr] gap-4">

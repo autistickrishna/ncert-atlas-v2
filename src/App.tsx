@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Moon, Search, Sun, X } from 'lucide-react';
 import type { ChapterGraphData, ManifestData, TopicsGraphData } from './types';
-import { useAtlasStore } from './store/useAtlasStore';
+import { useAtlasStore, type RecentPage } from './store/useAtlasStore';
 import { DashboardView } from './features/dashboard/DashboardView';
 import { LibraryView } from './features/library/LibraryView';
 import { ChapterGraphView } from './features/graphs/ChapterGraphView';
@@ -20,7 +20,7 @@ export default function App() {
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState('');
-  const { dark, toggleDark } = useAtlasStore();
+  const { dark, toggleDark, recordVisit } = useAtlasStore();
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -53,10 +53,40 @@ export default function App() {
 
   const openNote = (id: string) => {
     const hit = manifest?.notes.find((n) => n.id === id);
-    if (hit) setLibStage(hit.stage);
+    if (hit) {
+      setLibStage(hit.stage);
+      recordVisit({
+        key: `note:${hit.id}`,
+        view: 'library',
+        noteId: hit.id,
+        title: `${hit.code ? hit.code + ' · ' : ''}${hit.title}`,
+        subtitle: `${hit.stage} · ${hit.lane}`,
+      });
+    }
     setActiveNoteId(id);
     setView('library');
     setSearchOpen(false);
+  };
+
+  const navigateView = (next: View) => {
+    setView(next);
+    if (next === 'studyflow') {
+      recordVisit({ key: 'view:studyflow', view: 'studyflow', title: 'Study Flow (Class 6 & 10)', subtitle: 'Module-by-module deep flow' });
+    } else if (next === 'lab') {
+      recordVisit({ key: 'view:lab', view: 'lab', title: 'Visual Lab (Class 11 Ch 3)', subtitle: 'Motion in a Plane · 5 SVG Labs' });
+    } else if (next === 'chapter-graph') {
+      recordVisit({ key: 'view:chapter-graph', view: 'chapter-graph', title: 'Chapter Graph (247 chapters)', subtitle: 'Class 6 → 12 dependencies' });
+    } else if (next === 'topic-graph') {
+      recordVisit({ key: 'view:topic-graph', view: 'topic-graph', title: 'Topic Graph (1,237 topics)', subtitle: 'Per-grade & Hybrid links' });
+    }
+  };
+
+  const handleResumePage = (page: RecentPage) => {
+    if (page.view === 'library' && page.noteId) {
+      openNote(page.noteId);
+    } else {
+      navigateView(page.view);
+    }
   };
 
   const searchHits = useMemo(() => {
@@ -111,7 +141,7 @@ export default function App() {
           {navItems.map((n) => (
             <button
               key={n.id}
-              onClick={() => setView(n.id)}
+              onClick={() => navigateView(n.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
                 view === n.id
                   ? 'bg-blue-50 text-blue-700'
@@ -154,9 +184,10 @@ export default function App() {
               <DashboardView
                 manifest={manifest}
                 topicsGraph={topicGraph}
-                onOpenLab={() => setView('lab')}
+                onOpenLab={() => navigateView('lab')}
                 onJumpStage={(s) => { setLibStage(s); setActiveNoteId(null); setView('library'); }}
-                onOpenTopics={() => setView('topic-graph')}
+                onOpenTopics={() => navigateView('topic-graph')}
+                onResumePage={handleResumePage}
               />
             )}
             {view === 'studyflow' && <StudyFlowView onOpenRefPath={openNoteByPath} />}
