@@ -637,14 +637,27 @@ export function StudyFlowView({ onOpenRefPath }: Props) {
                 </div>
               )}
 
-              {/* Worth Noting Anchor */}
-              <div className="rounded-lg border-2 border-amber-300 bg-amber-50/50 px-5 py-3.5 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
-                  <PenTool size={12} /> Worth Noting on Paper
+              {/* How This Module Looks on Paper */}
+              <div className="dot-paper rounded-lg border-2 border-slate-300 px-5 py-4 space-y-2.5 shadow-inner">
+                <div className="flex items-center justify-between border-b border-dashed border-slate-300 pb-1.5">
+                  <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                    <PenTool size={12} /> How to Lay This Out on Paper ({mod.code})
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-medium">copy structure, not every word</span>
                 </div>
-                <ul className="space-y-1 text-sm text-slate-900 list-disc pl-5">
-                  {mod.worthNoting.map((line, i) => <li key={i}>{line}</li>)}
-                </ul>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {mod.worthNoting.map((line, i) => (
+                    <div
+                      key={i}
+                      className={`rounded border px-3 py-2 text-xs font-medium text-slate-900 bg-white/90 ${
+                        i === mod.worthNoting.length - 1 && mod.worthNoting.length % 2 === 1 ? 'sm:col-span-2 border-amber-400 bg-amber-50/70' : 'border-slate-300'
+                      }`}
+                    >
+                      <span className="text-[10px] font-bold text-slate-400 mr-1.5">{i + 1}.</span>
+                      {line}
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {/* Module Nav */}
