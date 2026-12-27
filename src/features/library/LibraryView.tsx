@@ -69,6 +69,7 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
     const byId = new Map<string, NoteMeta>();
     for (const n of manifest.notes) {
       byId.set(n.id, n);
+      byId.set(n.path, n);
       byId.set(n.stem, n);
     }
 
@@ -78,13 +79,16 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
       return (cross ? 10 : 0) + distScore;
     };
 
+    const matchesSelected = (ref: string) =>
+      ref === selectedMeta.path || ref === selectedMeta.id || ref === selectedMeta.stem;
+
     const incomingRaw = chapterGraph.edges
-      .filter((e) => e.to === selectedMeta.id || e.to === selectedMeta.stem)
+      .filter((e) => matchesSelected(e.to))
       .map((e) => ({ node: byId.get(e.from), cross: e.cross }))
       .filter((x): x is { node: NoteMeta; cross: boolean } => !!x.node && x.node.id !== selectedMeta.id);
 
     const outgoingRaw = chapterGraph.edges
-      .filter((e) => e.from === selectedMeta.id || e.from === selectedMeta.stem)
+      .filter((e) => matchesSelected(e.from))
       .map((e) => ({ node: byId.get(e.to), cross: e.cross }))
       .filter((x): x is { node: NoteMeta; cross: boolean } => !!x.node && x.node.id !== selectedMeta.id);
 
