@@ -200,6 +200,7 @@ export default function App() {
               <LibraryView
                 manifest={manifest}
                 chapterGraph={chGraph}
+                topicsGraph={topicGraph}
                 initialStage={libStage}
                 activeNoteId={activeNoteId}
                 onSelectNote={openNote}

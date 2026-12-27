@@ -2,32 +2,37 @@ import { useEffect, useMemo, useState } from 'react';
 import { marked } from 'marked';
 import katex from 'katex';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
-import { LANES, STAGES, type ChapterGraphData, type ManifestData, type NoteDetail, type NoteMeta } from '../../types';
+import { LANES, STAGES, type ChapterGraphData, type ManifestData, type NoteDetail, type NoteMeta, type TopicsGraphData } from '../../types';
 import { useAtlasStore } from '../../store/useAtlasStore';
 
 interface Props {
   manifest: ManifestData;
   chapterGraph: ChapterGraphData;
+  topicsGraph: TopicsGraphData;
   initialStage: string;
   activeNoteId: string | null;
   onSelectNote: (id: string) => void;
   onOpenLab: () => void;
 }
 
+type PathTier = 'essential' | 'helpful' | 'bridge';
+
 interface RankedPath {
   node: NoteMeta;
   cross: boolean;
+  tier: PathTier;
   reason: string;
   rank: number;
+  topics: string[];
 }
 
 const STATUS_LABEL = { none: 'To Study', learning: 'Learning', practiced: 'Practiced', mastered: 'Mastered' } as const;
 
-export function LibraryView({ manifest, chapterGraph, initialStage, activeNoteId, onSelectNote, onOpenLab }: Props) {
+export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage, activeNoteId, onSelectNote, onOpenLab }: Props) {
   const [stage, setStage] = useState(initialStage || 'Class 11');
   const [lane, setLane] = useState('All');
   const [detail, setDetail] = useState<NoteDetail | null>(null);
-  const { progress, cycleMastery } = useAtlasStore();
+  const { progress, cycleMastery, prereqResults, setPrereqResult } = useAtlasStore();
 
   useEffect(() => {
     if (initialStage) setStage(initialStage);
@@ -83,6 +88,30 @@ export function LibraryView({ manifest, chapterGraph, initialStage, activeNoteId
       .map((e) => ({ node: byId.get(e.to), cross: e.cross }))
       .filter((x): x is { node: NoteMeta; cross: boolean } => !!x.node && x.node.id !== selectedMeta.id);
 
+    const topicById = new Map<string, { noteId: string; name: string }>();
+    for (const t of topicsGraph.topics) topicById.set(t.id, { noteId: t.noteId, name: t.name });
+
+    // Map pair "fromNoteId|toNoteId" -> unique connected sub-topic names
+    const sharedTopicsMap = new Map<string, string[]>();
+    const addTopicLink = (aId: string, bId: string, name: string) => {
+      const k = `${aId}|${bId}`;
+      const list = sharedTopicsMap.get(k) || [];
+      if (name && !list.includes(name) && list.length < 2) {
+        list.push(name);
+        sharedTopicsMap.set(k, list);
+      }
+    };
+    for (const te of topicsGraph.topicEdges) {
+      const ft = topicById.get(te.from);
+      const tt = topicById.get(te.to);
+      if (!ft || !tt) continue;
+      if (tt.noteId === selectedMeta.id && ft.noteId !== selectedMeta.id) {
+        addTopicLink(ft.noteId, tt.noteId, ft.name);
+      } else if (ft.noteId === selectedMeta.id && tt.noteId !== selectedMeta.id) {
+        addTopicLink(ft.noteId, tt.noteId, tt.name);
+      }
+    }
+
     const dedupeAndRank = (items: { node: NoteMeta; cross: boolean }[], isForward: boolean): RankedPath[] => {
       const seen = new Set<string>();
       const uniq = items.filter((it) => {
@@ -91,27 +120,35 @@ export function LibraryView({ manifest, chapterGraph, initialStage, activeNoteId
         return true;
       });
       uniq.sort((a, b) => score(a.node, a.cross, isForward) - score(b.node, b.cross, isForward));
-      return uniq.map((it, i) => ({
-        node: it.node,
-        cross: it.cross,
-        rank: i + 1,
-        reason: it.cross
-          ? 'Cross-subject bridge'
-          : i === 0
-          ? isForward
-            ? 'Recommended next'
-            : 'Most direct prerequisite'
-          : isForward
-          ? 'Follow-up path'
-          : 'Earlier foundation',
-      }));
+      return uniq.map((it, i) => {
+        const gap = Math.abs(it.node.stageIdx - selectedMeta.stageIdx);
+        const tier: PathTier = it.cross ? 'bridge' : i === 0 || gap <= 1 ? 'essential' : 'helpful';
+        const key = isForward ? `${selectedMeta.id}|${it.node.id}` : `${it.node.id}|${selectedMeta.id}`;
+        return {
+          node: it.node,
+          cross: it.cross,
+          tier,
+          rank: i + 1,
+          topics: sharedTopicsMap.get(key) || [],
+          reason:
+            tier === 'bridge'
+              ? 'Cross-Subject Bridge'
+              : tier === 'essential'
+              ? isForward
+                ? 'Essential Next'
+                : 'Essential Prereq'
+              : isForward
+              ? 'Helpful Follow-up'
+              : 'Helpful Foundation',
+        };
+      });
     };
 
     return {
       prereqs: dedupeAndRank(incomingRaw, false),
       forwards: dedupeAndRank(outgoingRaw, true),
     };
-  }, [selectedMeta, manifest, chapterGraph]);
+  }, [selectedMeta, manifest, chapterGraph, topicsGraph]);
 
   const renderedHtml = useMemo(() => {
     if (!detail) return '';
@@ -236,71 +273,143 @@ export function LibraryView({ manifest, chapterGraph, initialStage, activeNoteId
                 </button>
               )}
 
-              {/* Ranked Multi-Path Prerequisites & Forward Paths */}
+              {/* Smart 5-Layer Prerequisites & Forward Paths */}
               {(prereqs.length > 0 || forwards.length > 0) && (
-                <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">
-                        Prerequisites — Ranked ({prereqs.length})
-                      </span>
-                      <span className="text-[10px] text-slate-400">start at #1</span>
-                    </div>
-                    {prereqs.length === 0 ? (
-                      <div className="text-[11px] text-slate-400 italic">Foundational entry point (no earlier chapter required).</div>
+                <div className="mb-6 space-y-3">
+                  {/* #5 Compact Horizontal Spine Strip: Before -> You Are Here -> Next */}
+                  <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[11px]">
+                    {prereqs[0] ? (
+                      <button
+                        onClick={() => onSelectNote(prereqs[0].node.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 hover:border-blue-400 truncate max-w-[230px]"
+                      >
+                        <span className="text-slate-400">←</span>
+                        <span className="truncate">{prereqs[0].node.stage} · {prereqs[0].node.title}</span>
+                      </button>
                     ) : (
-                      <div className="space-y-1.5">
-                        {prereqs.map((p) => (
-                          <button
-                            key={p.node.id}
-                            onClick={() => onSelectNote(p.node.id)}
-                            className="w-full text-left flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 hover:border-blue-400 transition"
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              <span className={`shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded ${p.rank === 1 ? 'bg-slate-900 text-white' : p.cross ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-600'}`}>
-                                #{p.rank}
-                              </span>
-                              <span className="truncate text-[11.5px] font-semibold text-slate-800">
-                                {p.node.stage} · {p.node.code ? `${p.node.code} ` : ''}{p.node.title}
-                              </span>
-                            </span>
-                            <span className="shrink-0 text-[9.5px] text-slate-400 font-medium">{p.cross ? 'Bridge' : p.node.lane}</span>
-                          </button>
-                        ))}
-                      </div>
+                      <span className="text-slate-400 italic">Foundational entry</span>
+                    )}
+                    <span className="text-slate-300 font-bold">→</span>
+                    <span className="rounded-lg bg-slate-900 text-white px-2.5 py-1 font-bold truncate max-w-[220px]">
+                      You are here: {detail.title}
+                    </span>
+                    <span className="text-slate-300 font-bold">→</span>
+                    {forwards[0] ? (
+                      <button
+                        onClick={() => onSelectNote(forwards[0].node.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-800 hover:border-blue-500 truncate max-w-[230px]"
+                      >
+                        <span className="truncate">{forwards[0].node.stage} · {forwards[0].node.title}</span>
+                        <span>→</span>
+                      </button>
+                    ) : (
+                      <span className="text-slate-400 italic">Capstone</span>
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">
-                        Forward Paths — Ranked ({forwards.length})
-                      </span>
-                      <span className="text-[10px] text-blue-500">recommended order</span>
-                    </div>
-                    {forwards.length === 0 ? (
-                      <div className="text-[11px] text-slate-400 italic">Capstone chapter in this thread.</div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {forwards.map((f) => (
-                          <button
-                            key={f.node.id}
-                            onClick={() => onSelectNote(f.node.id)}
-                            className="w-full text-left flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 hover:border-blue-500 transition"
-                          >
-                            <span className="flex items-center gap-2 min-w-0">
-                              <span className={`shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded ${f.rank === 1 ? 'bg-blue-700 text-white' : f.cross ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'}`}>
-                                #{f.rank}
-                              </span>
-                              <span className="truncate text-[11.5px] font-semibold text-slate-800">
-                                {f.node.stage} · {f.node.code ? `${f.node.code} ` : ''}{f.node.title}
-                              </span>
-                            </span>
-                            <span className="shrink-0 text-[9.5px] text-blue-600 font-medium">{f.cross ? 'Bridge' : f.reason === 'Recommended next' ? 'Next' : f.node.lane}</span>
-                          </button>
-                        ))}
+                  {/* #1-#4 Ranked Cards with Tiers, Mastery Dots, Topic Links & Sanity Check */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">
+                          Prerequisites ({prereqs.length})
+                        </span>
+                        <button
+                          onClick={() => setPrereqResult(selectedMeta.id, !prereqResults[selectedMeta.id])}
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition ${
+                            prereqResults[selectedMeta.id]
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                              : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'
+                          }`}
+                        >
+                          {prereqResults[selectedMeta.id] ? 'Ready ✓' : 'Mark Ready'}
+                        </button>
                       </div>
-                    )}
+                      {prereqs.length === 0 ? (
+                        <div className="text-[11px] text-slate-400 italic">No earlier chapter required — start right here.</div>
+                      ) : (
+                        <>
+                          <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[10.5px] text-amber-900">
+                            <strong>Quick Check:</strong> Can you recall the core idea of <em>{prereqs[0].node.title}</em>? Pass → stay here. Blank → click #1 below.
+                          </div>
+                          <div className="space-y-1.5">
+                            {prereqs.map((p) => {
+                              const ms = progress[p.node.id] || 'none';
+                              const dot = ms === 'mastered' ? 'bg-emerald-500' : ms === 'practiced' ? 'bg-amber-500' : ms === 'learning' ? 'bg-blue-500' : 'bg-slate-300';
+                              const tierCls = p.tier === 'essential' ? 'bg-rose-50 text-rose-700 border-rose-200' : p.tier === 'bridge' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-slate-100 text-slate-600 border-slate-200';
+                              return (
+                                <button
+                                  key={p.node.id}
+                                  onClick={() => onSelectNote(p.node.id)}
+                                  className="w-full text-left rounded-lg border border-slate-200 bg-white px-2.5 py-2 hover:border-blue-400 transition space-y-1"
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="flex items-center gap-1.5 min-w-0">
+                                      <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} title={STATUS_LABEL[ms]} />
+                                      <span className="truncate text-[11.5px] font-semibold text-slate-800">
+                                        {p.node.stage} · {p.node.code ? `${p.node.code} ` : ''}{p.node.title}
+                                      </span>
+                                    </span>
+                                    <span className={`shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${tierCls}`}>
+                                      {p.tier}
+                                    </span>
+                                  </div>
+                                  {p.topics.length > 0 && (
+                                    <div className="text-[10px] text-slate-500 pl-3.5 truncate">
+                                      Via topic: <span className="font-medium text-slate-700">{p.topics.join(' · ')}</span>
+                                    </div>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">
+                          Forward Paths ({forwards.length})
+                        </span>
+                        <span className="text-[10px] text-blue-500">ranked order</span>
+                      </div>
+                      {forwards.length === 0 ? (
+                        <div className="text-[11px] text-slate-400 italic">Capstone chapter in this thread.</div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {forwards.map((f) => {
+                            const ms = progress[f.node.id] || 'none';
+                            const dot = ms === 'mastered' ? 'bg-emerald-500' : ms === 'practiced' ? 'bg-amber-500' : ms === 'learning' ? 'bg-blue-500' : 'bg-slate-300';
+                            const tierCls = f.tier === 'essential' ? 'bg-blue-600 text-white border-blue-600' : f.tier === 'bridge' ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200';
+                            return (
+                              <button
+                                key={f.node.id}
+                                onClick={() => onSelectNote(f.node.id)}
+                                className="w-full text-left rounded-lg border border-blue-200 bg-white px-2.5 py-2 hover:border-blue-500 transition space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="flex items-center gap-1.5 min-w-0">
+                                    <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} title={STATUS_LABEL[ms]} />
+                                    <span className="truncate text-[11.5px] font-semibold text-slate-800">
+                                      {f.node.stage} · {f.node.code ? `${f.node.code} ` : ''}{f.node.title}
+                                    </span>
+                                  </span>
+                                  <span className={`shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${tierCls}`}>
+                                    {f.tier}
+                                  </span>
+                                </div>
+                                {f.topics.length > 0 && (
+                                  <div className="text-[10px] text-blue-700/80 pl-3.5 truncate">
+                                    Unlocks: <span className="font-medium text-blue-900">{f.topics.join(' · ')}</span>
+                                  </div>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
