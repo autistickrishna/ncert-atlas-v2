@@ -48,10 +48,34 @@ export function ChapterGraphView({ data, onOpenNote }: Props) {
     return { pos, laneBands, counts, totalW: leftPad + STAGES.length * colW + 24, totalH: curY + 24, colW, leftPad };
   }, [data, lanes]);
 
-  const allEdges = useMemo(
-    () => [...data.edges, ...data.synergy.map(([a, b]) => ({ from: a, to: b, cross: true }))],
-    [data]
-  );
+  const allEdges = useMemo(() => {
+    const nodeByPath = new Map(data.nodes.map((n) => [n.path, n]));
+    const parseChNum = (code?: string) => {
+      if (!code) return 999;
+      const m = code.match(/\d+/);
+      return m ? parseInt(m[0], 10) : 999;
+    };
+    const isEarlier = (a: (typeof data.nodes)[number], b: (typeof data.nodes)[number]) => {
+      if (a.stageIdx !== b.stageIdx) return a.stageIdx < b.stageIdx;
+      return parseChNum(a.code) < parseChNum(b.code);
+    };
+
+    const raw = [...data.edges, ...data.synergy.map(([a, b]) => ({ from: a, to: b, cross: true }))];
+    const dedup = new Map<string, { from: string; to: string; cross: boolean }>();
+
+    for (const e of raw) {
+      const n1 = nodeByPath.get(e.from);
+      const n2 = nodeByPath.get(e.to);
+      if (!n1 || !n2 || n1.path === n2.path) continue;
+      const [fromNode, toNode] = isEarlier(n2, n1) ? [n2, n1] : [n1, n2];
+      const key = `${fromNode.path}|${toNode.path}`;
+      const cross = e.cross || fromNode.lane !== toNode.lane;
+      const prev = dedup.get(key);
+      if (!prev) dedup.set(key, { from: fromNode.path, to: toNode.path, cross });
+      else if (cross) prev.cross = true;
+    }
+    return [...dedup.values()];
+  }, [data]);
 
   const connected = useMemo(() => {
     const s = new Set<string>();
@@ -69,7 +93,12 @@ export function ChapterGraphView({ data, onOpenNote }: Props) {
         <div className="flex items-center gap-2 flex-wrap">
           <strong className="text-sm text-slate-900">Chapter Progression Graph</strong>
           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-            247 Chapters · 0 Topic Leaks
+            247 Chapters · Grade-Ordered
+          </span>
+          <span className="hidden lg:inline-flex items-center gap-2 text-[10.5px] font-semibold text-slate-500 ml-1">
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-0.5 bg-emerald-600 inline-block" />Prereq</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-0.5 bg-blue-600 inline-block" />Forward</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-0.5 bg-amber-600 inline-block" />Bridge</span>
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -126,15 +155,19 @@ export function ChapterGraphView({ data, onOpenNote }: Props) {
               if (!p1 || !p2) return null;
               const hit = selected && (e.from === selected || e.to === selected);
               if (selected && !hit) return null;
-              const x1 = p1.x + p1.w;
+              const sameCol = p1.x === p2.x;
+              const x1 = sameCol ? p1.x + p1.w : p1.x + p1.w;
               const y1 = p1.y + p1.h / 2;
-              const x2 = p2.x;
+              const x2 = sameCol ? p2.x + p2.w : p2.x;
               const y2 = p2.y + p2.h / 2;
               const stroke = hit ? (e.cross ? '#d97706' : e.to === selected ? '#16a34a' : '#2563eb') : e.cross ? 'rgba(217,119,6,0.26)' : 'rgba(100,116,139,0.16)';
+              const d = sameCol
+                ? `M ${x1} ${y1} C ${x1 + 36} ${y1}, ${x2 + 36} ${y2}, ${x2} ${y2}`
+                : `M ${x1} ${y1} C ${x1 + 42} ${y1}, ${x2 - 42} ${y2}, ${x2} ${y2}`;
               return (
                 <path
                   key={i}
-                  d={`M ${x1} ${y1} C ${x1 + 42} ${y1}, ${x2 - 42} ${y2}, ${x2} ${y2}`}
+                  d={d}
                   stroke={stroke}
                   strokeWidth={hit ? 2.4 : 1.05}
                   strokeDasharray={e.cross ? '5,4' : undefined}
