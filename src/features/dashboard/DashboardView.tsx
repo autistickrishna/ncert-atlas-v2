@@ -181,6 +181,7 @@ export function DashboardView({ manifest, topicsGraph, onOpenLab, onJumpStage, o
               Hosted Links (Live HTTPS · Shareable)
             </div>
             {[
+              { label: 'NCERT Atlas v2 (Live Dashboard)', url: 'https://autistickrishna.github.io/ncert-atlas-v2/', sub: 'Full 247-ch app · Graphs · 5-Layer Prereqs · Books' },
               { label: 'Thinking Showcase Hub (All 3)', url: 'https://autistickrishna.github.io/ncert-thinking-showcase/', sub: 'Circles Ch 9 · Diversity Ch 2 · Magnets Ch 4' },
               { label: 'Circles Ch 9 Study Hub', url: 'https://autistickrishna.github.io/ncert-thinking-showcase/circles/', sub: 'Class 9 Maths · 11 SVGs · 3 Labs · 29 Qs' },
               { label: 'Diversity Ch 2 Study Hub', url: 'https://autistickrishna.github.io/ncert-thinking-showcase/diversity/', sub: 'Class 6 Science · 23 Qs · Classifier' },
