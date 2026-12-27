@@ -1,12 +1,39 @@
 import { useMemo, useState } from 'react';
-import { LANE_COLORS, LANES, STAGES, type ChapterGraphData, type Lane } from '../../types';
+import { LANE_COLORS, LANES, STAGES, type ChapterGraphData, type Lane, type TopicsGraphData } from '../../types';
 
 interface Props {
   data: ChapterGraphData;
+  topicsGraph: TopicsGraphData;
   onOpenNote: (id: string) => void;
 }
 
-export function ChapterGraphView({ data, onOpenNote }: Props) {
+const SYNERGY_REASONS: Record<string, string> = {
+  'Vectors|Motion-in-a-Plane': 'Breaks 2D velocity & acceleration into x/y components using vector addition and dot products.',
+  'Basic-Calculus|Motion-in-a-Straight-Line': 'Instantaneous velocity is dx/dt and displacement is the area under the v–t curve.',
+  'Limits-and-Derivatives|Motion-in-a-Straight-Line': 'Uses limits and first derivatives to move from average speed to instantaneous velocity & acceleration.',
+  'Trigonometric-Functions|Oscillations': 'Simple harmonic motion x(t) = A cos(ωt + φ) is literally a projection of circular/trigonometric motion.',
+  'Thermodynamics|Thermodynamics': 'Same laws (ΔU, Q, W) — watch the opposite sign convention for work done by vs. on the system.',
+  'Motion-in-a-Straight-Line|Chemical-Kinetics': 'Reaction rate (d[R]/dt) mirrors instantaneous velocity — slope of the concentration–time curve.',
+  'Continuity-and-Differentiability|Chemical-Kinetics': 'Uses differentiation & chain rule to derive integrated rate laws and half-life formulas.',
+  'Differential-Equations|Chemical-Kinetics': 'First-order decay d[A]/dt = −k[A] is a separable first-order differential equation.',
+  'Vector-Algebra|Electric-Charges-and-Fields': 'Coulomb forces and electric fields superimpose by 3D vector addition.',
+  'Atoms|Structure-of-Atom': 'Bohr orbits, quantized energy levels, and atomic spectra viewed from both Physics and Chemistry.',
+  'Biomolecules|Biomolecules': 'Chemistry focuses on functional-group structure & reactions; Biology focuses on cellular roles.',
+  'Acids-Bases|Sets-Intervals-and-Logarithms': 'pH = −log₁₀[H⁺] compresses 14 orders of magnitude of acidity onto a linear scale.',
+  'Equilibrium|Sets-Intervals-and-Logarithms': 'Uses logarithms for pKₐ, pH buffers, and Gibbs free energy ΔG° = −RT ln K.',
+};
+
+function getSynergyReason(pathA: string, pathB: string): string | null {
+  for (const [k, msg] of Object.entries(SYNERGY_REASONS)) {
+    const [p1, p2] = k.split('|');
+    if ((pathA.includes(p1) && pathB.includes(p2)) || (pathA.includes(p2) && pathB.includes(p1))) {
+      return msg;
+    }
+  }
+  return null;
+}
+
+export function ChapterGraphView({ data, topicsGraph, onOpenNote }: Props) {
   const [lanes, setLanes] = useState<Set<Lane>>(new Set(LANES));
   const [selected, setSelected] = useState<string | null>(null);
   const [zoom, setZoom] = useState(0.95);
@@ -87,6 +114,51 @@ export function ChapterGraphView({ data, onOpenNote }: Props) {
     return s;
   }, [selected, allEdges]);
 
+  const inspector = useMemo(() => {
+    if (!selected) return null;
+    const nodeByPath = new Map(data.nodes.map((n) => [n.path, n]));
+    const me = nodeByPath.get(selected);
+    if (!me) return null;
+
+    const topicById = new Map(topicsGraph.topics.map((t) => [t.id, t]));
+    const sharedTopics = new Map<string, string[]>();
+    const addT = (noteId: string, name: string) => {
+      const arr = sharedTopics.get(noteId) || [];
+      if (name && !arr.includes(name) && arr.length < 2) {
+        arr.push(name);
+        sharedTopics.set(noteId, arr);
+      }
+    };
+    for (const te of topicsGraph.topicEdges) {
+      const ft = topicById.get(te.from);
+      const tt = topicById.get(te.to);
+      if (!ft || !tt) continue;
+      if (tt.noteId === me.id && ft.noteId !== me.id) addT(ft.noteId, ft.name);
+      else if (ft.noteId === me.id && tt.noteId !== me.id) addT(tt.noteId, tt.name);
+    }
+
+    type ConnItem = { node: (typeof data.nodes)[number]; reason: string | null; topics: string[] };
+    const prereqs: ConnItem[] = [];
+    const forwards: ConnItem[] = [];
+    const bridges: ConnItem[] = [];
+
+    for (const e of allEdges) {
+      if (e.from !== selected && e.to !== selected) continue;
+      const otherPath = e.from === selected ? e.to : e.from;
+      const other = nodeByPath.get(otherPath);
+      if (!other) continue;
+      const item: ConnItem = {
+        node: other,
+        reason: getSynergyReason(me.path, other.path),
+        topics: sharedTopics.get(other.id) || [],
+      };
+      if (e.cross) bridges.push(item);
+      else if (e.to === selected) prereqs.push(item);
+      else forwards.push(item);
+    }
+    return { me, prereqs, forwards, bridges };
+  }, [selected, data.nodes, allEdges, topicsGraph]);
+
   return (
     <div className="flex flex-col h-[calc(100vh-56px)] overflow-hidden">
       <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap justify-between items-center gap-2">
@@ -124,6 +196,7 @@ export function ChapterGraphView({ data, onOpenNote }: Props) {
         </div>
       </div>
 
+      <div className="flex-1 flex overflow-hidden relative">
       <div className="flex-1 overflow-auto bg-white">
         <div style={{ width: layout.totalW, height: layout.totalH, transform: `scale(${zoom})`, transformOrigin: 'top left' }} className="relative">
           {/* Sticky Stage Header */}
@@ -187,7 +260,7 @@ export function ChapterGraphView({ data, onOpenNote }: Props) {
                 key={n.path}
                 onClick={() => setSelected(isSel ? null : n.path)}
                 onDoubleClick={() => onOpenNote(n.id)}
-                title={`${n.stage} · ${n.code} ${n.title} (double-click to open)`}
+                title={`${n.stage} · ${n.code} ${n.title} (click to inspect links · double-click to open)`}
                 style={{ left: x, top: y, width: w, height: h, borderLeftColor: LANE_COLORS[n.lane as Lane] || '#64748b' }}
                 className={`absolute rounded-md border border-l-4 bg-white px-2 py-1 cursor-pointer overflow-hidden transition ${
                   isSel ? 'border-blue-600 bg-blue-50 shadow-md z-10' : isConn && selected ? 'border-emerald-500 bg-emerald-50/70 z-10' : 'border-slate-200 hover:border-blue-400'
@@ -199,6 +272,99 @@ export function ChapterGraphView({ data, onOpenNote }: Props) {
             );
           })}
         </div>
+      </div>
+
+      {/* Right-Hand Connection Inspector Drawer */}
+      {inspector && (
+        <aside className="w-80 shrink-0 border-l border-slate-200 bg-slate-50 overflow-y-auto p-4 space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                {inspector.me.stage} · {inspector.me.lane} · {inspector.me.code}
+              </div>
+              <h3 className="text-sm font-bold text-slate-900 leading-snug">{inspector.me.title}</h3>
+            </div>
+            <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-700 text-sm px-1">×</button>
+          </div>
+
+          <button
+            onClick={() => onOpenNote(inspector.me.id)}
+            className="w-full rounded-lg bg-slate-900 text-white text-xs font-semibold py-2 hover:bg-slate-800 transition"
+          >
+            Open Chapter in Library →
+          </button>
+
+          {inspector.bridges.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                Cross-Subject Bridges ({inspector.bridges.length})
+              </div>
+              {inspector.bridges.map((b) => (
+                <button
+                  key={b.node.path}
+                  onClick={() => setSelected(b.node.path)}
+                  className="w-full text-left rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 hover:border-amber-400 transition space-y-1"
+                >
+                  <div className="text-[11px] font-bold text-slate-900">
+                    {b.node.stage} {b.node.lane} · {b.node.code} {b.node.title}
+                  </div>
+                  <div className="text-[10.5px] text-amber-900 leading-snug">
+                    {b.reason
+                      ? b.reason
+                      : b.topics.length > 0
+                      ? `Shared topic: ${b.topics.join(' · ')}`
+                      : `Connects ${inspector.me.lane} concepts with ${b.node.lane}.`}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {inspector.prereqs.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                Prerequisites ({inspector.prereqs.length})
+              </div>
+              {inspector.prereqs.map((p) => (
+                <button
+                  key={p.node.path}
+                  onClick={() => setSelected(p.node.path)}
+                  className="w-full text-left rounded-lg border border-emerald-200 bg-white p-2.5 hover:border-emerald-400 transition space-y-0.5"
+                >
+                  <div className="text-[11px] font-semibold text-slate-900">
+                    {p.node.stage} · {p.node.code} {p.node.title}
+                  </div>
+                  {p.topics.length > 0 && (
+                    <div className="text-[10px] text-emerald-700">Via topic: {p.topics.join(' · ')}</div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {inspector.forwards.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                Forward Paths ({inspector.forwards.length})
+              </div>
+              {inspector.forwards.map((f) => (
+                <button
+                  key={f.node.path}
+                  onClick={() => setSelected(f.node.path)}
+                  className="w-full text-left rounded-lg border border-blue-200 bg-white p-2.5 hover:border-blue-400 transition space-y-0.5"
+                >
+                  <div className="text-[11px] font-semibold text-slate-900">
+                    {f.node.stage} · {f.node.code} {f.node.title}
+                  </div>
+                  {f.topics.length > 0 && (
+                    <div className="text-[10px] text-blue-700">Unlocks: {f.topics.join(' · ')}</div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </aside>
+      )}
       </div>
     </div>
   );

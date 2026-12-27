@@ -207,7 +207,7 @@ export default function App() {
                 onOpenLab={() => navigateView('lab')}
               />
             )}
-            {view === 'chapter-graph' && <ChapterGraphView data={chGraph} onOpenNote={openNote} />}
+            {view === 'chapter-graph' && <ChapterGraphView data={chGraph} topicsGraph={topicGraph} onOpenNote={openNote} />}
             {view === 'topic-graph' && <TopicGraphView data={topicGraph} onOpenNote={openNote} />}
             {view === 'books' && <ReferenceBooksView />}
           </>
