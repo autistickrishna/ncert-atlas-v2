@@ -64,8 +64,8 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
     return () => { alive = false; };
   }, [selectedMeta?.id]);
 
-  const { prereqs, forwards } = useMemo(() => {
-    if (!selectedMeta) return { prereqs: [] as RankedPath[], forwards: [] as RankedPath[] };
+  const { prereqs, forwards, related } = useMemo(() => {
+    if (!selectedMeta) return { prereqs: [] as RankedPath[], forwards: [] as RankedPath[], related: [] as RankedPath[] };
     const byId = new Map<string, NoteMeta>();
     for (const n of manifest.notes) {
       byId.set(n.id, n);
@@ -73,36 +73,40 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
       byId.set(n.stem, n);
     }
 
-    const score = (other: NoteMeta, cross: boolean, isForward: boolean) => {
-      const gap = isForward ? other.stageIdx - selectedMeta.stageIdx : selectedMeta.stageIdx - other.stageIdx;
-      const distScore = gap >= 0 ? gap : 20 + Math.abs(gap);
-      return (cross ? 10 : 0) + distScore;
+    const parseChNum = (code?: string) => {
+      if (!code) return 999;
+      const m = code.match(/\d+/);
+      return m ? parseInt(m[0], 10) : 999;
     };
 
     const matchesSelected = (ref: string) =>
       ref === selectedMeta.path || ref === selectedMeta.id || ref === selectedMeta.stem;
 
-    const incomingRaw = chapterGraph.edges
-      .filter((e) => matchesSelected(e.to))
-      .map((e) => ({ node: byId.get(e.from), cross: e.cross }))
-      .filter((x): x is { node: NoteMeta; cross: boolean } => !!x.node && x.node.id !== selectedMeta.id);
-
-    const outgoingRaw = chapterGraph.edges
-      .filter((e) => matchesSelected(e.from))
-      .map((e) => ({ node: byId.get(e.to), cross: e.cross }))
-      .filter((x): x is { node: NoteMeta; cross: boolean } => !!x.node && x.node.id !== selectedMeta.id);
+    // Collect all unique linked chapters (union of incoming & outgoing) so
+    // classification is driven by true curriculum order, never noisy wikilink direction.
+    const linkedMap = new Map<string, { node: NoteMeta; cross: boolean }>();
+    for (const e of chapterGraph.edges) {
+      let otherRef: string | null = null;
+      if (matchesSelected(e.to)) otherRef = e.from;
+      else if (matchesSelected(e.from)) otherRef = e.to;
+      if (!otherRef) continue;
+      const other = byId.get(otherRef);
+      if (!other || other.id === selectedMeta.id) continue;
+      const prev = linkedMap.get(other.id);
+      if (!prev) linkedMap.set(other.id, { node: other, cross: e.cross || other.lane !== selectedMeta.lane });
+      else if (e.cross) prev.cross = true;
+    }
 
     const topicById = new Map<string, { noteId: string; name: string }>();
     for (const t of topicsGraph.topics) topicById.set(t.id, { noteId: t.noteId, name: t.name });
 
-    // Map pair "fromNoteId|toNoteId" -> unique connected sub-topic names
+    // Map "otherNoteId" -> unique connected sub-topic names (symmetric lookup)
     const sharedTopicsMap = new Map<string, string[]>();
-    const addTopicLink = (aId: string, bId: string, name: string) => {
-      const k = `${aId}|${bId}`;
-      const list = sharedTopicsMap.get(k) || [];
+    const addTopicLink = (otherId: string, name: string) => {
+      const list = sharedTopicsMap.get(otherId) || [];
       if (name && !list.includes(name) && list.length < 2) {
         list.push(name);
-        sharedTopicsMap.set(k, list);
+        sharedTopicsMap.set(otherId, list);
       }
     };
     for (const te of topicsGraph.topicEdges) {
@@ -110,53 +114,86 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
       const tt = topicById.get(te.to);
       if (!ft || !tt) continue;
       if (tt.noteId === selectedMeta.id && ft.noteId !== selectedMeta.id) {
-        addTopicLink(ft.noteId, tt.noteId, ft.name);
+        addTopicLink(ft.noteId, ft.name);
       } else if (ft.noteId === selectedMeta.id && tt.noteId !== selectedMeta.id) {
-        addTopicLink(ft.noteId, tt.noteId, tt.name);
+        addTopicLink(tt.noteId, tt.name);
       }
     }
 
-    const dedupeAndRank = (items: { node: NoteMeta; cross: boolean }[], isForward: boolean): RankedPath[] => {
-      const seen = new Set<string>();
-      const uniq = items.filter((it) => {
-        if (seen.has(it.node.id)) return false;
-        seen.add(it.node.id);
-        return true;
+    const myNum = parseChNum(selectedMeta.code);
+    const beforeItems: { node: NoteMeta; cross: boolean }[] = [];
+    const afterItems: { node: NoteMeta; cross: boolean }[] = [];
+    const relatedItems: { node: NoteMeta; cross: boolean }[] = [];
+
+    for (const item of linkedMap.values()) {
+      const o = item.node;
+      const oNum = parseChNum(o.code);
+      if (o.stageIdx < selectedMeta.stageIdx) {
+        beforeItems.push(item);
+      } else if (o.stageIdx > selectedMeta.stageIdx) {
+        afterItems.push(item);
+      } else if (o.lane === selectedMeta.lane) {
+        if (oNum < myNum) beforeItems.push(item);
+        else if (oNum > myNum) afterItems.push(item);
+        else relatedItems.push(item);
+      } else {
+        // Same-class cross-subject: keep separate so it never falsely blocks as a prereq
+        relatedItems.push(item);
+      }
+    }
+
+    const rankList = (items: { node: NoteMeta; cross: boolean }[], kind: 'before' | 'after' | 'related'): RankedPath[] => {
+      items.sort((a, b) => {
+        if (kind === 'before') {
+          // Closest earlier class first (highest stageIdx), same-lane first, then highest chapter num
+          const stageDiff = b.node.stageIdx - a.node.stageIdx;
+          if (stageDiff !== 0) return stageDiff;
+          if (a.cross !== b.cross) return a.cross ? 1 : -1;
+          return parseChNum(b.node.code) - parseChNum(a.node.code);
+        }
+        // Forward / related: closest next class first (lowest stageIdx), same-lane first, then lowest chapter num
+        const stageDiff = a.node.stageIdx - b.node.stageIdx;
+        if (stageDiff !== 0) return stageDiff;
+        if (a.cross !== b.cross) return a.cross ? 1 : -1;
+        return parseChNum(a.node.code) - parseChNum(b.node.code);
       });
-      uniq.sort((a, b) => score(a.node, a.cross, isForward) - score(b.node, b.cross, isForward));
-      return uniq.map((it, i) => {
+      return items.map((it, i) => {
         const gap = Math.abs(it.node.stageIdx - selectedMeta.stageIdx);
         const tier: PathTier = it.cross ? 'bridge' : i === 0 || gap <= 1 ? 'essential' : 'helpful';
-        const key = isForward ? `${selectedMeta.id}|${it.node.id}` : `${it.node.id}|${selectedMeta.id}`;
         return {
           node: it.node,
           cross: it.cross,
           tier,
           rank: i + 1,
-          topics: sharedTopicsMap.get(key) || [],
+          topics: sharedTopicsMap.get(it.node.id) || [],
           reason:
             tier === 'bridge'
               ? 'Cross-Subject Bridge'
-              : tier === 'essential'
-              ? isForward
+              : kind === 'before'
+              ? tier === 'essential'
+                ? 'Essential Prereq'
+                : 'Helpful Foundation'
+              : kind === 'after'
+              ? tier === 'essential'
                 ? 'Essential Next'
-                : 'Essential Prereq'
-              : isForward
-              ? 'Helpful Follow-up'
-              : 'Helpful Foundation',
+                : 'Helpful Follow-up'
+              : 'Same-Class Connection',
         };
       });
     };
 
     return {
-      prereqs: dedupeAndRank(incomingRaw, false),
-      forwards: dedupeAndRank(outgoingRaw, true),
+      prereqs: rankList(beforeItems, 'before'),
+      forwards: rankList(afterItems, 'after'),
+      related: rankList(relatedItems, 'related'),
     };
   }, [selectedMeta, manifest, chapterGraph, topicsGraph]);
 
   const renderedHtml = useMemo(() => {
     if (!detail) return '';
     let md = detail.content.replace(/^---\n[\s\S]*?\n---\n/, '');
+    // Remove stray empty markdown link artifacts like `[]()`
+    md = md.replace(/^\[\]\([^)]*\)\s*$/gm, '');
     // Clean raw Obsidian callout markers ([!info], [!tip], [!abstract], etc.)
     md = md.replace(/^(>\s*)\[![a-zA-Z-]+\]-?\s*/gm, '$1');
     // Replace wikilinks with clickable buttons via data-note-id
@@ -278,7 +315,7 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
               )}
 
               {/* Smart 5-Layer Prerequisites & Forward Paths */}
-              {(prereqs.length > 0 || forwards.length > 0) && (
+              {(prereqs.length > 0 || forwards.length > 0 || related.length > 0) && (
                 <div className="mb-6 space-y-3">
                   {/* #5 Compact Horizontal Spine Strip: Before -> You Are Here -> Next */}
                   <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[11px]">
@@ -314,13 +351,16 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
                   {/* #1-#4 Ranked Cards with Tiers, Mastery Dots, Topic Links & Sanity Check */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">
-                          Prerequisites ({prereqs.length})
-                        </span>
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">
+                            Prerequisites ({prereqs.length})
+                          </div>
+                          <div className="text-[10px] text-slate-500">Understand these earlier chapters first</div>
+                        </div>
                         <button
                           onClick={() => setPrereqResult(selectedMeta.id, !prereqResults[selectedMeta.id])}
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border transition ${
+                          className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full border transition ${
                             prereqResults[selectedMeta.id]
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                               : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'
@@ -372,11 +412,14 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
                     </div>
 
                     <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">
-                          Forward Paths ({forwards.length})
-                        </span>
-                        <span className="text-[10px] text-blue-500">ranked order</span>
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <div className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">
+                            Forward Paths ({forwards.length})
+                          </div>
+                          <div className="text-[10px] text-blue-600/80">Next chapters that build on this</div>
+                        </div>
+                        <span className="shrink-0 text-[10px] text-blue-500">grade order</span>
                       </div>
                       {forwards.length === 0 ? (
                         <div className="text-[11px] text-slate-400 italic">Capstone chapter in this thread.</div>
@@ -415,6 +458,29 @@ export function LibraryView({ manifest, chapterGraph, topicsGraph, initialStage,
                       )}
                     </div>
                   </div>
+
+                  {/* Same-Class Cross-Subject Bridges */}
+                  {related.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50/50 px-3.5 py-2 text-[10.5px]">
+                      <span className="font-bold uppercase tracking-wider text-violet-700 mr-1">
+                        Same-Class Bridges:
+                      </span>
+                      {related.map((r) => {
+                        const ms = progress[r.node.id] || 'none';
+                        const dot = ms === 'mastered' ? 'bg-emerald-500' : ms === 'practiced' ? 'bg-amber-500' : ms === 'learning' ? 'bg-blue-500' : 'bg-slate-300';
+                        return (
+                          <button
+                            key={r.node.id}
+                            onClick={() => onSelectNote(r.node.id)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white px-2.5 py-0.5 font-semibold text-violet-900 hover:border-violet-400 transition"
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
+                            <span>{r.node.lane} · {r.node.code ? `${r.node.code} ` : ''}{r.node.title}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
