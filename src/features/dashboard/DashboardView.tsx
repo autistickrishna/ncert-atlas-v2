@@ -171,6 +171,70 @@ export function DashboardView({ manifest, topicsGraph, onOpenLab, onJumpStage, o
         </section>
       )}
 
+      {/* Local System Tools & All Links Directory */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-bold text-slate-900 mb-3">All Study Sites &amp; Links</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Hosted Links */}
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-2">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-700">
+              Hosted Links (Live HTTPS · Shareable)
+            </div>
+            {[
+              { label: 'Thinking Showcase Hub (All 3)', url: 'https://autistickrishna.github.io/ncert-thinking-showcase/', sub: 'Circles Ch 9 · Diversity Ch 2 · Magnets Ch 4' },
+              { label: 'Circles Ch 9 Study Hub', url: 'https://autistickrishna.github.io/ncert-thinking-showcase/circles/', sub: 'Class 9 Maths · 11 SVGs · 3 Labs · 29 Qs' },
+              { label: 'Diversity Ch 2 Study Hub', url: 'https://autistickrishna.github.io/ncert-thinking-showcase/diversity/', sub: 'Class 6 Science · 23 Qs · Classifier' },
+              { label: 'Exploring Magnets Ch 4 Study Hub', url: 'https://autistickrishna.github.io/ncert-thinking-showcase/magnets/', sub: 'Class 6 Science · Live Flip-Pole Lab · 14 Qs' },
+              { label: 'NCERT Atlas v1 (Static Site)', url: 'https://autistickrishna.github.io/ncert-study-atlas/', sub: 'Full static GitHub Pages archive' },
+            ].map((item) => (
+              <a
+                key={item.url}
+                href={item.url}
+                target="_blank"
+                rel="noopener"
+                className="block rounded-lg border border-emerald-200 bg-white px-3 py-2 hover:border-emerald-500 transition"
+              >
+                <div className="flex justify-between items-center gap-2 text-xs font-bold text-slate-900">
+                  <span>{item.label}</span>
+                  <span className="text-emerald-700">↗</span>
+                </div>
+                <div className="text-[10.5px] text-slate-500 truncate">{item.sub} · {item.url}</div>
+              </a>
+            ))}
+          </div>
+
+          {/* Local Links */}
+          <div className="rounded-lg border border-blue-200 bg-blue-50/40 p-3.5 space-y-2">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">
+              Local Links (This Machine Only)
+            </div>
+            {[
+              { label: 'NCERT Atlas v2 (This App)', url: 'http://127.0.0.1:4175/', sub: 'Port 4175 · Main dashboard & library' },
+              { label: 'NCERT Atlas v1 Preview', url: 'http://127.0.0.1:4173/', sub: 'Port 4173 · Legacy static site' },
+              { label: 'Legacy Vault Web Viewer', url: 'http://127.0.0.1:5174/', sub: 'Port 5174 · Mermaid diagrams viewer' },
+              { label: 'Carbon First-Principles Site', url: 'http://127.0.0.1:4180/', sub: 'Port 4180 · 8 modules + Paper Guide' },
+              { label: 'Diversity Expanded Showcase', url: 'http://127.0.0.1:4181/', sub: 'Port 4181 · Local 3-tab copy' },
+              { label: 'Carbon Expanded + Q&A Bank', url: 'http://127.0.0.1:4182/', sub: 'Port 4182 · Full Ch 4 + /qa-bank.html' },
+              { label: 'Circles Ch 9 Local Preview', url: 'http://127.0.0.1:4183/', sub: 'Port 4183 · Local 3-tab copy' },
+            ].map((item) => (
+              <a
+                key={item.url}
+                href={item.url}
+                target="_blank"
+                rel="noopener"
+                className="block rounded-lg border border-blue-200 bg-white px-3 py-2 hover:border-blue-500 transition"
+              >
+                <div className="flex justify-between items-center gap-2 text-xs font-bold text-slate-900">
+                  <span>{item.label}</span>
+                  <span className="text-blue-700">↗</span>
+                </div>
+                <div className="text-[10.5px] text-slate-500 truncate">{item.sub}</div>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Due Today Recall + Local System Actions */}
       <div className="grid grid-cols-1 md:grid-cols-[1.35fr_0.65fr] gap-4">
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
