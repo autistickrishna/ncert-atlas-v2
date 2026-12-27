@@ -2,20 +2,28 @@ import { useEffect, useMemo, useState } from 'react';
 import { marked } from 'marked';
 import katex from 'katex';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
-import { LANES, STAGES, type ManifestData, type NoteDetail } from '../../types';
+import { LANES, STAGES, type ChapterGraphData, type ManifestData, type NoteDetail, type NoteMeta } from '../../types';
 import { useAtlasStore } from '../../store/useAtlasStore';
 
 interface Props {
   manifest: ManifestData;
+  chapterGraph: ChapterGraphData;
   initialStage: string;
   activeNoteId: string | null;
   onSelectNote: (id: string) => void;
   onOpenLab: () => void;
 }
 
+interface RankedPath {
+  node: NoteMeta;
+  cross: boolean;
+  reason: string;
+  rank: number;
+}
+
 const STATUS_LABEL = { none: 'To Study', learning: 'Learning', practiced: 'Practiced', mastered: 'Mastered' } as const;
 
-export function LibraryView({ manifest, initialStage, activeNoteId, onSelectNote, onOpenLab }: Props) {
+export function LibraryView({ manifest, chapterGraph, initialStage, activeNoteId, onSelectNote, onOpenLab }: Props) {
   const [stage, setStage] = useState(initialStage || 'Class 11');
   const [lane, setLane] = useState('All');
   const [detail, setDetail] = useState<NoteDetail | null>(null);
@@ -51,9 +59,65 @@ export function LibraryView({ manifest, initialStage, activeNoteId, onSelectNote
     return () => { alive = false; };
   }, [selectedMeta?.id]);
 
+  const { prereqs, forwards } = useMemo(() => {
+    if (!selectedMeta) return { prereqs: [] as RankedPath[], forwards: [] as RankedPath[] };
+    const byId = new Map<string, NoteMeta>();
+    for (const n of manifest.notes) {
+      byId.set(n.id, n);
+      byId.set(n.stem, n);
+    }
+
+    const score = (other: NoteMeta, cross: boolean, isForward: boolean) => {
+      const gap = isForward ? other.stageIdx - selectedMeta.stageIdx : selectedMeta.stageIdx - other.stageIdx;
+      const distScore = gap >= 0 ? gap : 20 + Math.abs(gap);
+      return (cross ? 10 : 0) + distScore;
+    };
+
+    const incomingRaw = chapterGraph.edges
+      .filter((e) => e.to === selectedMeta.id || e.to === selectedMeta.stem)
+      .map((e) => ({ node: byId.get(e.from), cross: e.cross }))
+      .filter((x): x is { node: NoteMeta; cross: boolean } => !!x.node && x.node.id !== selectedMeta.id);
+
+    const outgoingRaw = chapterGraph.edges
+      .filter((e) => e.from === selectedMeta.id || e.from === selectedMeta.stem)
+      .map((e) => ({ node: byId.get(e.to), cross: e.cross }))
+      .filter((x): x is { node: NoteMeta; cross: boolean } => !!x.node && x.node.id !== selectedMeta.id);
+
+    const dedupeAndRank = (items: { node: NoteMeta; cross: boolean }[], isForward: boolean): RankedPath[] => {
+      const seen = new Set<string>();
+      const uniq = items.filter((it) => {
+        if (seen.has(it.node.id)) return false;
+        seen.add(it.node.id);
+        return true;
+      });
+      uniq.sort((a, b) => score(a.node, a.cross, isForward) - score(b.node, b.cross, isForward));
+      return uniq.map((it, i) => ({
+        node: it.node,
+        cross: it.cross,
+        rank: i + 1,
+        reason: it.cross
+          ? 'Cross-subject bridge'
+          : i === 0
+          ? isForward
+            ? 'Recommended next'
+            : 'Most direct prerequisite'
+          : isForward
+          ? 'Follow-up path'
+          : 'Earlier foundation',
+      }));
+    };
+
+    return {
+      prereqs: dedupeAndRank(incomingRaw, false),
+      forwards: dedupeAndRank(outgoingRaw, true),
+    };
+  }, [selectedMeta, manifest, chapterGraph]);
+
   const renderedHtml = useMemo(() => {
     if (!detail) return '';
     let md = detail.content.replace(/^---\n[\s\S]*?\n---\n/, '');
+    // Clean raw Obsidian callout markers ([!info], [!tip], [!abstract], etc.)
+    md = md.replace(/^(>\s*)\[![a-zA-Z-]+\]-?\s*/gm, '$1');
     // Replace wikilinks with clickable buttons via data-note-id
     md = md.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target: string, alias?: string) => {
       const clean = target.split('#')[0].trim().replace(/\.md$/, '');
@@ -170,6 +234,75 @@ export function LibraryView({ manifest, initialStage, activeNoteId, onSelectNote
                   </span>
                   <span className="font-bold text-emerald-700">Open Studio →</span>
                 </button>
+              )}
+
+              {/* Ranked Multi-Path Prerequisites & Forward Paths */}
+              {(prereqs.length > 0 || forwards.length > 0) && (
+                <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">
+                        Prerequisites — Ranked ({prereqs.length})
+                      </span>
+                      <span className="text-[10px] text-slate-400">start at #1</span>
+                    </div>
+                    {prereqs.length === 0 ? (
+                      <div className="text-[11px] text-slate-400 italic">Foundational entry point (no earlier chapter required).</div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {prereqs.map((p) => (
+                          <button
+                            key={p.node.id}
+                            onClick={() => onSelectNote(p.node.id)}
+                            className="w-full text-left flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 hover:border-blue-400 transition"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span className={`shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded ${p.rank === 1 ? 'bg-slate-900 text-white' : p.cross ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-600'}`}>
+                                #{p.rank}
+                              </span>
+                              <span className="truncate text-[11.5px] font-semibold text-slate-800">
+                                {p.node.stage} · {p.node.code ? `${p.node.code} ` : ''}{p.node.title}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-[9.5px] text-slate-400 font-medium">{p.cross ? 'Bridge' : p.node.lane}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">
+                        Forward Paths — Ranked ({forwards.length})
+                      </span>
+                      <span className="text-[10px] text-blue-500">recommended order</span>
+                    </div>
+                    {forwards.length === 0 ? (
+                      <div className="text-[11px] text-slate-400 italic">Capstone chapter in this thread.</div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {forwards.map((f) => (
+                          <button
+                            key={f.node.id}
+                            onClick={() => onSelectNote(f.node.id)}
+                            className="w-full text-left flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 hover:border-blue-500 transition"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span className={`shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded ${f.rank === 1 ? 'bg-blue-700 text-white' : f.cross ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'}`}>
+                                #{f.rank}
+                              </span>
+                              <span className="truncate text-[11.5px] font-semibold text-slate-800">
+                                {f.node.stage} · {f.node.code ? `${f.node.code} ` : ''}{f.node.title}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-[9.5px] text-blue-600 font-medium">{f.cross ? 'Bridge' : f.reason === 'Recommended next' ? 'Next' : f.node.lane}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
 
               <div

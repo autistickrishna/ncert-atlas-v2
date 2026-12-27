@@ -199,10 +199,11 @@ export default function App() {
             {view === 'library' && (
               <LibraryView
                 manifest={manifest}
+                chapterGraph={chGraph}
                 initialStage={libStage}
                 activeNoteId={activeNoteId}
                 onSelectNote={openNote}
-                onOpenLab={() => setView('lab')}
+                onOpenLab={() => navigateView('lab')}
               />
             )}
             {view === 'chapter-graph' && <ChapterGraphView data={chGraph} onOpenNote={openNote} />}
